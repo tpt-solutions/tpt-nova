@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "wgpu-based rendering for TPT Nova"
+description = "GPU rendering for TPT Nova: wgpu (default) or tpt-prism backend"
 readme = "README.md"
 keywords = ["wgpu", "rendering", "pbr", "sprites", "graphics"]
 categories = ["graphics", "rendering"]
@@ -12,20 +12,42 @@ categories = ["graphics", "rendering"]
 [dependencies]
 tpt-nova-ecs = { workspace = true }
 tpt-nova-ui = { workspace = true }
-wgpu = "30"
 tpt-window = { git = "https://github.com/tpt-solutions/tpt-window" }
 glam = { version = "0.29", features = ["bytemuck"] }
-bytemuck = "1"
+bytemuck = { version = "1", features = ["derive"] }
 pollster = "0.3"
 anyhow = "1"
 log = "0.4"
 
+# wgpu backend: the full renderer (cube, PBR, sprites, post-processing, UI, offscreen).
+# Optional so a `prism-backend` build has no wgpu in its dependency tree.
+wgpu = { version = "30", optional = true }
+
+# tpt-prism backend: the cube renderer on tpt-prism. Path dependencies assume the
+# tpt-prism repository is checked out next to this one (../tpt-prism).
+tpt-prism = { path = "../../../tpt-prism/crates/tpt-prism", optional = true }
+tpt-prism-gpu = { path = "../../../tpt-prism/crates/tpt-prism-gpu", optional = true }
+
 [features]
-default = []
+default = ["wgpu-backend"]
+wgpu-backend = ["dep:wgpu"]
+prism-backend = ["dep:tpt-prism", "dep:tpt-prism-gpu"]
 # Wires a live `tpt-nova-neural-materials` feed onto in-scene surfaces: entities with
 # a `MaterialBinding` get their latest decoded frame uploaded as an albedo texture.
-neural = ["tpt-nova-neural-materials"]
+neural = ["wgpu-backend", "dep:tpt-nova-neural-materials"]
 
 [dependencies.tpt-nova-neural-materials]
 workspace = true
 optional = true
+
+[[example]]
+name = "prism_cube"
+required-features = ["prism-backend"]
+
+[[example]]
+name = "ui_draw_list"
+required-features = ["wgpu-backend"]
+
+[[example]]
+name = "headless_overview"
+required-features = ["wgpu-backend"]

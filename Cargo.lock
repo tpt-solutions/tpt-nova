@@ -3217,6 +3217,8 @@ dependencies = [
  "tpt-nova-ecs",
  "tpt-nova-neural-materials",
  "tpt-nova-ui",
+ "tpt-prism",
+ "tpt-prism-gpu",
  "tpt-window",
  "wgpu",
 ]
@@ -3331,6 +3333,71 @@ dependencies = [
 [[package]]
 name = "tpt-nova-xtask"
 version = "0.1.0"
+
+[[package]]
+name = "tpt-prism"
+version = "0.1.0"
+dependencies = [
+ "tpt-prism-command",
+ "tpt-prism-contracts",
+ "tpt-prism-image",
+ "tpt-prism-pipeline",
+ "tpt-prism-surface",
+]
+
+[[package]]
+name = "tpt-prism-command"
+version = "0.1.0"
+dependencies = [
+ "tpt-prism-contracts",
+ "tpt-prism-image",
+ "tpt-prism-pipeline",
+]
+
+[[package]]
+name = "tpt-prism-contracts"
+version = "0.1.0"
+
+[[package]]
+name = "tpt-prism-gpu"
+version = "0.1.0"
+dependencies = [
+ "ash",
+ "objc2",
+ "objc2-foundation",
+ "objc2-metal",
+ "objc2-quartz-core",
+ "tpt-prism-command",
+ "tpt-prism-contracts",
+ "tpt-prism-image",
+ "tpt-prism-pipeline",
+ "tpt-prism-surface",
+ "windows",
+]
+
+[[package]]
+name = "tpt-prism-image"
+version = "0.1.0"
+dependencies = [
+ "tpt-prism-contracts",
+]
+
+[[package]]
+name = "tpt-prism-pipeline"
+version = "0.1.0"
+dependencies = [
+ "tpt-prism-contracts",
+ "tpt-prism-image",
+]
+
+[[package]]
+name = "tpt-prism-surface"
+version = "0.1.0"
+dependencies = [
+ "raw-window-handle",
+ "tpt-prism-command",
+ "tpt-prism-contracts",
+]
 
 [[package]]
 name = "tpt-wasm"
