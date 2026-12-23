@@ -70,7 +70,7 @@ intended shape against this crate's API.
 | Feature | Enables |
 |---------|---------|
 | `native-loader` | Trusted native `.so`/`.dll` drivers via `libloading`. |
-| `wasm-sandbox` | WASM drivers on TPT-Wasm (git dependencies, off by default). |
+| `wasm-sandbox` | WASM drivers on TPT-Wasm (published 0.1.0 crates, off by default). |
 
 ## Testing
 

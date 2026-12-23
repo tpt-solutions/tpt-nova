@@ -7,6 +7,7 @@ All notable changes to this crate are recorded here. The format follows
 ## [Unreleased]
 
 ### Changed
+- Dropped the direct `log` dependency.
 - Renamed the package from `nova-scripting-embedded` to `tpt-nova-scripting-embedded` (workspace-wide `tpt-nova-` crate prefix).
 
 ### Added

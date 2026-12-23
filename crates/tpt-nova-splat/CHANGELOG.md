@@ -8,6 +8,7 @@ All notable changes to this crate are recorded here. The format follows
 
 ### Changed
 - Renamed the package from `nova-splat` to `tpt-nova-splat` (workspace-wide `tpt-nova-` crate prefix).
+- `ProxyParams` derives `JsonSchema`, so proxy settings appear in the agent API schema.
 - Removed the `parry3d` dependency. Convex hulls come from `tpt-nova-ingest`'s in-house `hull`.
 
 ### Added

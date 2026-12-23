@@ -6,6 +6,9 @@ All notable changes to this crate are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- The `wasm-sandbox` dependencies (`tpt-wasm`, `tpt-wasm-runtime`, `tpt-wasm-types`, `tpt-wasm-format`) are published 0.1.0 crates, not git dependencies.
+
 ### Added
 - Initial crate (Phase 8): a `Driver` trait bound to one component type, a `CapabilitySet` permission model, and an `arc-swap` versioned `DriverRegistry` with migrations.
 - Layer 2: `native` drivers (trusted `.so` / `.dll` through `libloading`, behind `native-loader`, with an ABI check and `export_native_driver!`; not sandboxed) and `sandbox` WASM drivers on TPT-Wasm (behind `wasm-sandbox`). The sandbox has a load-time import gate, per-import capability binding, and a per-update step budget. It has a seeded mutation fuzz test and an ungranted-import escape test.
