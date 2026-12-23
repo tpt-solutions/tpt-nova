@@ -106,7 +106,7 @@ is live on crates.io. Within a tier, order does not matter.
 | 0 | `tpt-nova-ecs` | — | [ ] |
 | 0 | `tpt-nova-input` | — (`tpt-window-core` from crates.io; dry-run passes) | [ ] |
 | 0 | `tpt-nova-ui` | — | [ ] |
-| 0 | `tpt-nova-audio` | — (cadence crates now from crates.io; dry-run passes) | [ ] |
+| — | `tpt-nova-audio` | **blocked**: git deps `tpt-av-audio-io`, `tpt-av-audio-utils` (not on crates.io). Publish those first, then it goes in tier 1. | [ ] |
 | 0 | `tpt-nova-export` | — | [ ] |
 | 1 | `tpt-nova-telemetry` | ecs | [ ] |
 | 1 | `tpt-nova-anim` | ecs | [ ] |
@@ -131,6 +131,9 @@ is live on crates.io. Within a tier, order does not matter.
 
 Notes on the table:
 
+- `tpt-nova-audio` was a passing tier-0 crate until the audio output moved to `tpt-av-audio-io`
+  (a git dependency). Its dry-run now fails with `dependency tpt-av-audio-io does not specify a
+  version`. Publish `tpt-av-audio-io` and `tpt-av-audio-utils` from the tpt-audio repo first.
 - `tpt-nova-drivers` is no longer git-blocked (tpt-wasm now from crates.io). It is not in
   the table above because it has no internal dependents; it still needs `tpt-nova-ecs`
   published first (tier 1) before its dry-run can pass.

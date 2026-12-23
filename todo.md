@@ -600,7 +600,7 @@ decision or blocker that stops them.
 
 ### Automation & CI
 - [x] `cargo deny check licenses bans sources` CI job (`deny`). Passes locally.
-- [x] `cargo publish --dry-run` CI job (`publish-dry-run`) for the five tier-0 crates. Higher
+- [x] `cargo publish --dry-run` CI job (`publish-dry-run`) for the four tier-0 crates (`tpt-nova-audio` is blocked on tpt-audio publishing). Higher
       tiers need their dependencies on crates.io first, so their dry runs stay manual, per
       `docs/crates-io-release.md`.
 - [ ] Set the tarpaulin `--fail-under` floor from a measured value. **Decided 2026-12-24:** the

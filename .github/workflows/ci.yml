@@ -191,6 +191,8 @@ jobs:
         run: bash scripts/check_readme_crates.sh
 
   # Tier-0 crates have no internal dependencies, so their publish dry run can pass
+  # (tpt-nova-audio is left out: it depends on git-only tpt-av-audio-io/-utils until
+  # they are on crates.io).
   # before anything is on crates.io. Higher tiers need their dependencies published
   # first and are verified by the release procedure in docs/crates-io-release.md.
   publish-dry-run:
@@ -212,6 +214,6 @@ jobs:
 
       - name: Dry-run tier-0 crates
         run: |
-          for crate in tpt-nova-ecs tpt-nova-input tpt-nova-ui tpt-nova-audio tpt-nova-export; do
+          for crate in tpt-nova-ecs tpt-nova-input tpt-nova-ui tpt-nova-export; do
             cargo publish --dry-run -p "$crate"
           done
