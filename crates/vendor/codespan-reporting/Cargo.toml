@@ -1,0 +1,12 @@
+[package]
+name = "codespan-reporting"
+version = "0.13.1"
+edition = "2021"
+license = "MIT"
+description = "In-house replacement for codespan-reporting (MIT). Renders naga's shader diagnostics as plain text, with the API surface naga uses."
+publish = false
+
+[features]
+default = ["std"]
+std = []
+termcolor = []

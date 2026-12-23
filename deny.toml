@@ -12,10 +12,9 @@
 #     `[[licenses.exceptions]]` below.
 #   * Copyleft (GPL, LGPL, AGPL, MPL, SSPL, BSL, EUPL) is rejected by omission.
 #
-# Entries in `[[licenses.exceptions]]` are the Apache-2.0-only crates that are
-# still required by the windowing/audio/render stack and have no permissive
-# alternative in this codebase. Each is a known, reviewed debt item; remove an
-# entry as soon as its crate is replaced.
+# `[[licenses.exceptions]]` is empty: every Apache-2.0-only or MPL crate in the default
+# graph has been replaced by an in-house crate (see docs/license-replacement-plan.md).
+# Do not add an entry without a decision recorded in todo.md.
 
 [graph]
 targets = []
@@ -49,16 +48,6 @@ allow = [
 # this list short; every entry is a policy exception that needs a replacement
 # or a waiver. Grouped by the crate that pulls them in.
 exceptions = [
-    # GPU stack: wgpu's shader compiler and GL loader.
-    { allow = ["Apache-2.0"], crate = "codespan-reporting" },
-    { allow = ["Apache-2.0"], crate = "spirv" },
-    { allow = ["Apache-2.0"], crate = "gl_generator" },
-    { allow = ["Apache-2.0"], crate = "glutin_wgl_sys" },
-    { allow = ["Apache-2.0"], crate = "khronos_api" },
-    # Audio output backend used by rodio.
-    { allow = ["Apache-2.0"], crate = "cpal" },
-    # Scripting: rhai's string-optimisation dependency (MPL-2.0 or later).
-    { allow = ["MPL-2.0"], crate = "smartstring" },
 ]
 
 [licenses.private]
@@ -81,4 +70,5 @@ allow-git = [
     "https://github.com/tpt-solutions/tpt-cadence",
     "https://github.com/tpt-solutions/tpt-window",
     "https://github.com/tpt-solutions/tpt-wasm",
+    "https://github.com/tpt-solutions/tpt-audio",
 ]

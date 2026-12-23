@@ -42,6 +42,9 @@ Every crate is implemented. Each one has its own `README.md` and `CHANGELOG.md`.
 | `tpt-nova-scene-graph` | Declarative 3D scene graph baked into ECS components; `Animator`; picking; opt-in appfront bridge |
 | `tpt-nova-drivers` | Hot-swappable behaviour drivers with verified self-repair (Phase 8, partial) |
 | `tpt-nova-xtask` | Developer task runner (GPU/driver readiness check, scaffolding helpers) |
+| `smartstring` | In-house replacement for the MPL-2.0 `smartstring` crate (`rhai` dependency), patched in via `[patch.crates-io]` |
+| `codespan-reporting` | In-house replacement for the Apache-2.0 `codespan-reporting` crate (`naga` dependency), patched in |
+| `spirv` | In-house SPIR-V constants generated from the Khronos grammar (`tools/gen_spirv.py`), replacing the Apache-2.0 `spirv` crate |
 | `tpt-nova-gameplay-example` | Example hot-reloadable gameplay module (player-controlled 2D entity) |
 
 ## Quick start
@@ -74,6 +77,48 @@ starting point for a new game built on the engine, not just a smoke test.
 The same app builds for the browser (WebGPU) and installs as a PWA. Run
 `scripts/build_web.sh`, then serve `crates/tpt-nova-app/web`. Steps are in
 [crates/tpt-nova-app/README.md](crates/tpt-nova-app/README.md).
+
+## Start a new project
+
+`tpt-nova-sample-game` is the forkable template. The scaffold script copies it
+into a new directory and renames the crate. It is a best-effort rename, and it
+prints any remaining manual steps at the end.
+
+```sh
+./scripts/scaffold_sample_game.sh ../my-game                 # Linux / macOS
+pwsh scripts/scaffold_sample_game.ps1 ../my-game             # Windows
+```
+
+## Templates
+
+Starter crates under `templates/`. Each is a workspace member with a passing test. Copy
+one out and replace its `workspace = true` dependencies with pinned versions.
+
+| Template | Starts from |
+|----------|-------------|
+| `sprite-2d` | A 2D physics loop: a dynamic ball settles on a fixed ground box |
+| `asset-viewer` | Ingest a `.glb` or `.obj` and report its bounds, collider parts and rig |
+| `agent-sim` | An agent loop that dry-runs, applies, records and replays command batches |
+
+## Examples
+
+Pick the row that matches what you want to see. Each command runs from the repo root.
+
+| I want to... | Run |
+|--------------|-----|
+| Open the live editor (needs a GPU) | `cargo run -p tpt-nova-app` |
+| Check GPU and driver readiness before the first run | `cargo run -p tpt-nova-xtask -- doctor` |
+| See the external-agent fix loop (RAG + agent API + Highlight & Fix) | `cargo run -p tpt-nova-agent-api --example agent_fix_loop --features rag` |
+| Drive a running editor from Python through telemetry and the control file | start `tpt-nova-app`, then `python tools/ai_loop.py` (`python3` on Linux / macOS) |
+| Watch a verified self-repair of a physics anomaly | `cargo run -p tpt-nova-drivers --example selfdebug_loop` |
+| Load a mesh and generate its collider and rig | `cargo run -p tpt-nova-ingest --bin ingest_demo` |
+| Render a scene graph in a window | `cargo run -p tpt-nova-scene-graph --example scene_window --release` |
+| Run sandboxed Rhai gameplay scripts | `cargo run -p tpt-nova-scripting-embedded --example sandbox` |
+| Read the smallest ECS program | `cargo run -p tpt-nova-ecs --example hello_world` |
+| Render one frame with no window | `cargo run -p tpt-nova-render --example headless_overview` |
+
+Task-oriented recipes (add a component and an inspector field, add a script,
+ingest a custom mesh) are in [docs/COOKBOOK.md](docs/COOKBOOK.md).
 
 ## License
 

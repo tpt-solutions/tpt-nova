@@ -1,0 +1,12 @@
+[package]
+name = "tpt-nova-template-sprite-2d"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Starter template: a 2D physics game loop built on TPT Nova"
+publish = false
+
+[dependencies]
+tpt-nova-ecs = { workspace = true }
+tpt-nova-physics = { workspace = true }

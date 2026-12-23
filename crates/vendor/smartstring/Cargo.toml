@@ -1,0 +1,15 @@
+[package]
+name = "smartstring"
+version = "1.0.1"
+edition = "2021"
+license = "MIT"
+description = "In-house replacement for the MPL-2.0 smartstring crate: a String with the upstream API surface that rhai uses. Stores a heap String; no inline optimisation."
+publish = false
+
+[features]
+default = []
+std = []
+serde = ["dep:serde"]
+
+[dependencies]
+serde = { version = "1", optional = true, features = ["derive"] }

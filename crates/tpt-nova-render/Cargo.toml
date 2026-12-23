@@ -12,7 +12,7 @@ categories = ["graphics", "rendering"]
 [dependencies]
 tpt-nova-ecs = { workspace = true }
 tpt-nova-ui = { workspace = true }
-tpt-window = { git = "https://github.com/tpt-solutions/tpt-window" }
+tpt-window = "0.1.0"
 glam = { version = "0.29", features = ["bytemuck"] }
 bytemuck = { version = "1", features = ["derive"] }
 pollster = "0.3"
@@ -21,13 +21,11 @@ log = "0.4"
 
 # wgpu backend: the full renderer (cube, PBR, sprites, post-processing, UI, offscreen).
 # Optional so a `prism-backend` build has no wgpu in its dependency tree.
-wgpu = { version = "30", optional = true }
+wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "vulkan", "dx12", "metal", "webgpu"], optional = true }
 
-# tpt-prism backend: the cube renderer on tpt-prism. Git dependencies resolve on any
-# machine (CI included); a path dependency would need a sibling checkout and breaks
-# `cargo metadata` wherever that checkout is missing.
-tpt-prism = { git = "https://github.com/tpt-solutions/tpt-prism", optional = true }
-tpt-prism-gpu = { git = "https://github.com/tpt-solutions/tpt-prism", optional = true }
+# tpt-prism backend: the cube renderer on tpt-prism (published on crates.io).
+tpt-prism = { version = "0.1.0", optional = true }
+tpt-prism-gpu = { version = "0.1.0", optional = true }
 
 [features]
 default = ["wgpu-backend"]

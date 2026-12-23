@@ -22,10 +22,10 @@ serde_json = "1"
 # (github.com/tpt-solutions/tpt-wasm). Off by default so headless builds stay lean.
 # The facade `tpt-wasm` supplies the engine; the sibling crates supply the
 # host-function trait and value/import types the facade does not re-export.
-tpt-wasm = { git = "https://github.com/tpt-solutions/tpt-wasm", optional = true }
-tpt-wasm-runtime = { git = "https://github.com/tpt-solutions/tpt-wasm", optional = true }
-tpt-wasm-types = { git = "https://github.com/tpt-solutions/tpt-wasm", optional = true }
-tpt-wasm-format = { git = "https://github.com/tpt-solutions/tpt-wasm", optional = true }
+tpt-wasm = { version = "0.1.0", optional = true }
+tpt-wasm-runtime = { version = "0.1.0", optional = true }
+tpt-wasm-types = { version = "0.1.0", optional = true }
+tpt-wasm-format = { version = "0.1.0", optional = true }
 
 [features]
 default = []

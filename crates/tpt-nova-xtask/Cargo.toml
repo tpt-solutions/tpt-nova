@@ -11,3 +11,8 @@ categories = ["development-tools"]
 publish = false
 
 [dependencies]
+tpt-nova-ecs = { workspace = true }
+tpt-nova-telemetry = { workspace = true }
+tpt-nova-agent-api = { workspace = true }
+tpt-nova-ingest = { workspace = true }
+tpt-nova-scene = { workspace = true }

@@ -1,0 +1,12 @@
+[package]
+name = "tpt-nova-template-agent-sim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Starter template: an AI agent proposes, previews, applies and replays commands"
+publish = false
+
+[dependencies]
+tpt-nova-ecs = { workspace = true }
+tpt-nova-agent-api = { workspace = true }
