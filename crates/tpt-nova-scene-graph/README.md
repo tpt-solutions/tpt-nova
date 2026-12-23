@@ -27,7 +27,7 @@ The crate holds no wgpu code of its own. It produces data the existing renderer 
 
 | Feature | Enables |
 |---------|---------|
-| `appfront` | `appfront::AppfrontScene`, an opt-in implementation of `SceneDelegate` from `tpt-appfront-canvas-3d` (a git dependency). Presenting renders offscreen through `tpt-nova-render`'s `OffscreenRenderer`; `last_frame()` and `SceneDelegate::pixels` return the frame. |
+| `appfront` | `appfront::AppfrontScene`, an opt-in implementation of `SceneDelegate` from `tpt-appfront-canvas-3d` (0.2.0 from crates.io). Presenting renders offscreen through `tpt-nova-render`'s `OffscreenRenderer`; `last_frame()` and `SceneDelegate::pixels` return the frame. |
 
 ## Examples
 

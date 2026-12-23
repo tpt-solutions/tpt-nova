@@ -6,6 +6,9 @@ All notable changes to this crate are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- `tpt-window` (0.1.0) and `tpt-appfront-canvas-3d` (0.2.0) resolve from crates.io, not git.
+
 ### Added
 - Initial crate: a declarative `Scene` / `Node` graph of meshes, sprites, cameras, and lights with local transforms. `bake` flattens it into a `RenderPlan`, and `RenderPlan::spawn_into` writes ECS components that the PBR and sprite pipelines read.
 - Post-process pipeline description (`PostProcessPipeline`), lowered to `tpt-nova-render`'s `PostProcessChain`.
