@@ -47,13 +47,13 @@ Both the editor shell (`tpt-nova-app`) and the reusable `ControlChannel`
 
 ### 1.2 Two control schemas
 
-There are **two** control-file shapes in the tree. They are independent.
+There is **one** control-file protocol. The editor shell and the headless loop both
+read the formal format in 1.2(b). One legacy shape is still accepted for one release.
 
-#### (a) The editor shell's simple control file — default `nova-control.json`
+#### (a) Deprecated: the editor's legacy `set_rotation` file
 
-`tpt-nova-app` reads the default path `nova-control.json`
-(`crates/tpt-nova-app/src/main.rs` → `CONTROL_PATH`). Its schema is intentionally
-tiny — it rotates the world's cube entity:
+`tpt-nova-app` still accepts this shape in the default `nova-control.json`
+(`crates/tpt-nova-app/src/control.rs`). It rotates the world's cube entity only:
 
 ```json
 {
@@ -61,14 +61,15 @@ tiny — it rotates the world's cube entity:
 }
 ```
 
-- `set_rotation` is **optional** (`#[serde(default)]`). When present, the engine
-  sets the cube's local rotation via `Quat::from_euler(EulerRot::XYZ, x, y, z)`
-  (radians).
-- `RotationXYZ` fields `x`, `y`, `z` are `f32` and default to `0.0`.
-- A file with no `set_rotation` (or an unparseable file) is a no-op — bad JSON
-  is logged at `warn` level and skipped; the previous state is preserved.
-- This is the schema exercised by the editor shell and its regression test
-  `ai_control_loop_hot_applies_rotation_and_is_idempotent`.
+- The engine sets the cube's local rotation via
+  `Quat::from_euler(EulerRot::XYZ, x, y, z)` (radians). `x`, `y`, `z` default to `0.0`.
+- Every use logs a `warn` that asks for the formal format. The shape is removed in the
+  next release. Do not write new code against it.
+- Dispatch is by key: a file with a `protocol` key is the formal format. Anything else is
+  tried as the legacy shape. Files over 1 MiB, bad JSON, and unsupported protocol
+  versions are logged and skipped, and the previous state is kept.
+- Regression tests: `ai_control_loop_hot_applies_rotation_and_is_idempotent` (in
+  `tests.rs`) and `legacy_set_rotation_still_applies` (in `control.rs`).
 
 #### (b) The formal protocol — `tpt-nova-agent-api::ControlFile`
 
@@ -89,10 +90,10 @@ On-disk JSON:
   "protocol": 1,
   "commands": [
     { "op": "spawn", "name": "player", "translation": [5.0, 0.0, 0.0], "mesh": "cube" },
-    { "op": "set_rotation", "target": { "id": "e0#0" }, "rotation_euler_xyz": [0.1, 0.2, 0.3] },
-    { "op": "set_transform", "target": { "name": "player" },
+    { "op": "set_rotation", "target": { "Id": "e0#0" }, "rotation_euler_xyz": [0.1, 0.2, 0.3] },
+    { "op": "set_transform", "target": { "Name": "player" },
       "translation": [1.0, 2.0, 3.0], "rotation_euler_xyz": [0.0, 1.57, 0.0], "scale": [1.0, 1.0, 1.0] },
-    { "op": "despawn", "target": { "id": "e3#0" } }
+    { "op": "despawn", "target": { "Id": "e3#0" } }
   ]
 }
 ```
@@ -126,7 +127,7 @@ code. It is `#[serde(tag = "op", rename_all = "snake_case")]`:
 
 | `op` | Fields | Effect |
 | --- | --- | --- |
-| `spawn` | `name: Option<String>`, `translation: [f32;3]`, `mesh: Option<String>` | New entity with a `Transform` at `translation`; if `mesh` is `"cube"` (or any string) a `Mesh { kind: Cube }` is added. If `name` is set, it is registered in the `EntityRegistry` world resource for later reference. |
+| `spawn` | `name: Option<String>`, `translation: [f32;3]`, `mesh: Option<String>` | New entity with a `Transform` at `translation`; if `mesh` is `"cube"` a `Mesh { kind: Cube }` is added. Any other value is rejected with `UnsupportedMesh` and nothing is spawned; `"cube"` is the only supported kind. If `name` is set, it is registered in the `EntityRegistry` world resource for later reference. |
 | `despawn` | `target: EntityRef` | Removes the entity from the world. Errors if the target is unknown/dead. |
 | `set_transform` | `target: EntityRef`, `translation: Option<[f32;3]>`, `rotation_euler_xyz: Option<[f32;3]>`, `scale: Option<[f32;3]>` | Sets whichever of translation/rotation(Euler XYZ, radians)/scale are provided. |
 | `set_rotation` | `target: EntityRef`, `rotation_euler_xyz: [f32;3]` | Sets only the local rotation (Euler XYZ, radians). |
@@ -140,15 +141,13 @@ pub enum EntityRef {
 }
 ```
 
-Serialized as `{"id": "e3#0"}` or `{"name": "player"}`. The id string format is
+Serialized as `{"Id": "e3#0"}` or `{"Name": "player"}` (externally tagged, so the keys are capitalized). The id string format is
 `e<index>#<generation>` (parsed by `EntityRef::from_id_string`; malformed ids
 yield `AgentApiError::MalformedEntityId`). `resolve` checks the entity is still
 alive; unknown references yield `AgentApiError::UnknownEntity`.
 
-> Note the distinction from the editor shell's `set_rotation` above: the
-> formal command rotates an arbitrary entity by `EntityRef`, whereas the
-> editor's `nova-control.json` rotates only the cube and uses a bare
-> `RotationXYZ`.
+> The editor shell's deprecated `set_rotation` file in 1.2(a) rotates only the cube.
+> The formal command rotates any entity by `EntityRef`. Use the formal command.
 
 ---
 
@@ -388,6 +387,49 @@ all three surfaces together.
 > above). Worth reconciling in docs/todo.
 
 ---
+
+## 6. Validation, Replay and Headless Running
+
+### 6.1 JSON Schemas
+
+`docs/schema/control-file.schema.json` and `docs/schema/telemetry-frame.schema.json`
+are generated from the Rust types in `tpt-nova-agent-api::schema`. An agent or LLM can
+check its output against them before writing a control file. Regenerate them with
+`cargo run -p tpt-nova-agent-api --example export_schemas`. The test
+`checked_in_schemas_match_the_rust_types` fails when they drift from the types.
+
+### 6.2 Dry-run a batch
+
+`tpt_nova_agent_api::preview::preview_commands(&world, &commands)` returns one
+`CommandPreview` per command, with `ok`, `summary` and `error`. It uses the same
+entity-reference, mesh-name and empty-crop rules as `apply_command`, and it does not
+change the world.
+
+Scope: the preview is per command. Commands are not chained, so a spawn earlier in a
+batch does not make a later command on its name valid. It also does not return a full
+world diff, because `World` has no snapshot. A proxy regeneration can still fail when it
+runs, and the preview cannot see that.
+
+### 6.3 Record and replay
+
+`ReplayRecorder` applies batches and records each tick's batch and telemetry frame.
+`replay::verify(&log)` re-runs a log from an empty world and reports the first step
+whose telemetry differs. The checked-in session at
+`crates/tpt-nova-agent-api/tests/golden/session.replay.json` is replayed by a test that
+runs on Windows, Linux and macOS in CI. To accept an intended change, regenerate it with
+`NOVA_UPDATE_GOLDEN=1 cargo test -p tpt-nova-agent-api --test golden_replay`.
+
+### 6.4 Headless loop
+
+`cargo run -p tpt-nova-xtask -- agent-loop --dir <path> [--ticks N] [--interval-ms MS]`
+runs the control loop with no window and no GPU. It polls `nova-control.json` in
+`<path>` for the formal `ControlFile` format from 1.2(b), applies new commands, and
+writes `nova-telemetry.json` each tick. A rejected file is reported, and the loop keeps
+running.
+
+The headless loop and `tpt-nova-app` both read the formal format. `tools/ai_loop.py`
+writes it. The legacy `set_rotation` shape from 1.2(a) is read only by `tpt-nova-app`,
+and only with a deprecation warning.
 
 ## Quick reference
 

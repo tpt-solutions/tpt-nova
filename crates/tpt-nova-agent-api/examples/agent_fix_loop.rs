@@ -16,10 +16,10 @@
 //! Run with: `cargo run -p tpt-nova-agent-api --example agent_fix_loop --features rag`
 
 use tpt_nova_agent_api::rag::RagAssistant;
-use tpt_nova_agent_api::{apply_command, AgentCommand, ControlChannel, ControlFile, EntityRef};
+use tpt_nova_agent_api::{AgentCommand, ControlChannel, ControlFile, EntityRef};
 use tpt_nova_ecs::transform::{Camera, GlobalTransform, Mesh, MeshKind, Transform};
 use tpt_nova_ecs::{Mat4, Vec3, World};
-use tpt_nova_overlay::{build_fix_request, SelectionTool};
+use tpt_nova_overlay::SelectionTool;
 
 /// A camera at (0,0,5) looking down -Z, used to project the highlighted entity.
 fn camera_view_proj() -> (World, Mat4, (u32, u32)) {

@@ -1,0 +1,54 @@
+{
+  "$defs": {
+    "EntityDump": {
+      "description": "One entity's dumpable components.",
+      "properties": {
+        "components": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "components"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Top-level telemetry payload emitted each interval.",
+  "properties": {
+    "entities": {
+      "items": {
+        "$ref": "#/$defs/EntityDump"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "seed": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "tick": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "tick",
+    "seed",
+    "entities"
+  ],
+  "title": "TelemetryFrame",
+  "type": "object"
+}

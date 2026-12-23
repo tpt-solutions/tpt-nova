@@ -1,0 +1,316 @@
+{
+  "$defs": {
+    "AgentCommand": {
+      "description": "A single mutation an external agent may request.",
+      "oneOf": [
+        {
+          "description": "Spawn a new entity. `name`, if set, is registered for later reference.",
+          "properties": {
+            "mesh": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "op": {
+              "const": "spawn",
+              "type": "string"
+            },
+            "translation": {
+              "items": {
+                "format": "float",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            }
+          },
+          "required": [
+            "op",
+            "translation"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Remove an entity from the world.",
+          "properties": {
+            "op": {
+              "const": "despawn",
+              "type": "string"
+            },
+            "target": {
+              "$ref": "#/$defs/EntityRef"
+            }
+          },
+          "required": [
+            "op",
+            "target"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Set the local transform of an entity.",
+          "properties": {
+            "op": {
+              "const": "set_transform",
+              "type": "string"
+            },
+            "rotation_euler_xyz": {
+              "items": {
+                "format": "float",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "scale": {
+              "items": {
+                "format": "float",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "target": {
+              "$ref": "#/$defs/EntityRef"
+            },
+            "translation": {
+              "items": {
+                "format": "float",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "target"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Set only the rotation (Euler XYZ radians) of an entity.",
+          "properties": {
+            "op": {
+              "const": "set_rotation",
+              "type": "string"
+            },
+            "rotation_euler_xyz": {
+              "items": {
+                "format": "float",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "target": {
+              "$ref": "#/$defs/EntityRef"
+            }
+          },
+          "required": [
+            "op",
+            "target",
+            "rotation_euler_xyz"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Keep only the splats of a splat entity whose centers lie inside the box\n`[min, max]` (in the cloud's own coordinates).",
+          "properties": {
+            "max": {
+              "items": {
+                "format": "float",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "min": {
+              "items": {
+                "format": "float",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "op": {
+              "const": "crop_splat",
+              "type": "string"
+            },
+            "target": {
+              "$ref": "#/$defs/EntityRef"
+            }
+          },
+          "required": [
+            "op",
+            "target",
+            "min",
+            "max"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Rebuild a splat entity's multi-part collision proxy. `params` defaults\nto [`tpt_nova_splat::ProxyParams::default`] when omitted.",
+          "properties": {
+            "op": {
+              "const": "regenerate_splat_proxy",
+              "type": "string"
+            },
+            "params": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ProxyParams"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "target": {
+              "$ref": "#/$defs/EntityRef"
+            }
+          },
+          "required": [
+            "op",
+            "target"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "EntityRef": {
+      "description": "How an agent names the entity it wants to act on.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A telemetry id, e.g. `\"e3#0\"`.",
+          "properties": {
+            "Id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "Id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A stable name registered when the entity was spawned.",
+          "properties": {
+            "Name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "Name"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ProxyParams": {
+      "description": "Tunable proxy-generation parameters (serializable so they can live in a scene).",
+      "properties": {
+        "concavity": {
+          "description": "Decomposition concavity tolerance (lower = tighter fit, more parts).",
+          "format": "float",
+          "type": "number"
+        },
+        "knn_k": {
+          "description": "Neighbors used for the density outlier test.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "knn_std_ratio": {
+          "description": "A splat whose mean k-NN distance exceeds `knn_std_ratio × median` is dropped.",
+          "format": "float",
+          "type": "number"
+        },
+        "max_parts": {
+          "description": "Upper bound on convex parts produced by decomposition.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_scale_ratio": {
+          "description": "Splats whose largest std-dev exceeds `max_scale_ratio × median` are dropped.",
+          "format": "float",
+          "type": "number"
+        },
+        "opacity_threshold": {
+          "description": "Splats with opacity below this are dropped as floaters.",
+          "format": "float",
+          "type": "number"
+        },
+        "voxel_density_threshold": {
+          "description": "Minimum accumulated opacity (in \"opaque splat\" units) for a voxel to count.",
+          "format": "float",
+          "type": "number"
+        },
+        "voxel_size": {
+          "description": "Voxel edge length in world units. `0.0` derives it from the cloud size.",
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "opacity_threshold",
+        "max_scale_ratio",
+        "knn_k",
+        "knn_std_ratio",
+        "voxel_size",
+        "voxel_density_threshold",
+        "max_parts",
+        "concavity"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The on-disk control file an agent writes for the engine to pick up.",
+  "properties": {
+    "commands": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/AgentCommand"
+      },
+      "type": "array"
+    },
+    "protocol": {
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "protocol"
+  ],
+  "title": "ControlFile",
+  "type": "object"
+}

@@ -1,0 +1,290 @@
+{
+  "protocol_version": 1,
+  "seed": 7,
+  "steps": [
+    {
+      "tick": 0,
+      "commands": [
+        {
+          "op": "spawn",
+          "name": "player",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mesh": "cube"
+        },
+        {
+          "op": "spawn",
+          "name": "crate",
+          "translation": [
+            2.0,
+            0.0,
+            0.0
+          ],
+          "mesh": "cube"
+        }
+      ],
+      "telemetry": {
+        "schema_version": 1,
+        "tick": 0,
+        "seed": 7,
+        "entities": [
+          {
+            "id": "e0#0",
+            "components": {
+              "Transform": {
+                "rotation": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "translation": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "Mesh": {
+                "kind": "Cube"
+              }
+            }
+          },
+          {
+            "id": "e1#0",
+            "components": {
+              "Mesh": {
+                "kind": "Cube"
+              },
+              "Transform": {
+                "rotation": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "translation": [
+                  2.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tick": 1,
+      "commands": [
+        {
+          "op": "set_transform",
+          "target": {
+            "Name": "player"
+          },
+          "translation": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "rotation_euler_xyz": null,
+          "scale": [
+            2.0,
+            2.0,
+            2.0
+          ]
+        }
+      ],
+      "telemetry": {
+        "schema_version": 1,
+        "tick": 1,
+        "seed": 7,
+        "entities": [
+          {
+            "id": "e0#0",
+            "components": {
+              "Mesh": {
+                "kind": "Cube"
+              },
+              "Transform": {
+                "rotation": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "scale": [
+                  2.0,
+                  2.0,
+                  2.0
+                ],
+                "translation": [
+                  1.0,
+                  2.0,
+                  3.0
+                ]
+              }
+            }
+          },
+          {
+            "id": "e1#0",
+            "components": {
+              "Mesh": {
+                "kind": "Cube"
+              },
+              "Transform": {
+                "rotation": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "translation": [
+                  2.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tick": 2,
+      "commands": [
+        {
+          "op": "set_rotation",
+          "target": {
+            "Name": "crate"
+          },
+          "rotation_euler_xyz": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "telemetry": {
+        "schema_version": 1,
+        "tick": 2,
+        "seed": 7,
+        "entities": [
+          {
+            "id": "e0#0",
+            "components": {
+              "Transform": {
+                "rotation": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "scale": [
+                  2.0,
+                  2.0,
+                  2.0
+                ],
+                "translation": [
+                  1.0,
+                  2.0,
+                  3.0
+                ]
+              },
+              "Mesh": {
+                "kind": "Cube"
+              }
+            }
+          },
+          {
+            "id": "e1#0",
+            "components": {
+              "Mesh": {
+                "kind": "Cube"
+              },
+              "Transform": {
+                "rotation": [
+                  0.0,
+                  -0.0,
+                  0.0,
+                  1.0
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "translation": [
+                  2.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tick": 3,
+      "commands": [
+        {
+          "op": "despawn",
+          "target": {
+            "Name": "crate"
+          }
+        }
+      ],
+      "telemetry": {
+        "schema_version": 1,
+        "tick": 3,
+        "seed": 7,
+        "entities": [
+          {
+            "id": "e0#0",
+            "components": {
+              "Mesh": {
+                "kind": "Cube"
+              },
+              "Transform": {
+                "rotation": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "scale": [
+                  2.0,
+                  2.0,
+                  2.0
+                ],
+                "translation": [
+                  1.0,
+                  2.0,
+                  3.0
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

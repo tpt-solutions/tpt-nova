@@ -133,3 +133,20 @@ before opening a PR (see `CONTRIBUTING.md`).
   [Agent Protocol reference](docs/AGENT_PROTOCOL.md).
 - Want to build your own game on the engine? Fork the sample project instead of
   copying it by hand: `pwsh scripts/fork_sample_game.ps1 -Name my-game`.
+
+## Environment variables and flags
+
+`tpt-nova-app` reads the settings below. All are optional.
+
+| Name | Used by | Effect |
+|------|---------|--------|
+| `--project-dir <path>` | `tpt-nova-app` | Run from `<path>`. The telemetry, control and autosave files are read and written there. |
+| `NOVA_SEED` | `tpt-nova-app` | Decimal `u64` seed for the deterministic RNG. Default `0x1234_ABCD`. |
+| `NOVA_AUTOSAVE` | `tpt-nova-app` | File path. The world is saved there about every 5 seconds. |
+| `NOVA_RESTORE` | `tpt-nova-app` | Any value. Reloads the autosave at startup. Has no effect unless `NOVA_AUTOSAVE` is also set. |
+| `NOVA_LLM_PROVIDER` | `tpt-nova-app` | `ollama` or `openrouter`. Unset means no model: the editor uses the offline heuristic. |
+| `NOVA_LLM_MODEL` | `tpt-nova-app` | Model name, required when `NOVA_LLM_PROVIDER` is set. For example `llama3.1` on Ollama, or `vendor/model` on OpenRouter. |
+| `NOVA_LLM_ENDPOINT` | `tpt-nova-app` | Optional override. The defaults are `http://localhost:11434` for Ollama and `https://openrouter.ai/api/v1/chat/completions` for OpenRouter. Without a provider it is an error. |
+| `NOVA_LLM_KEY` | `tpt-nova-app` | API key. Required for `openrouter`, sent as a bearer token. Never printed; error messages omit it. OpenRouter is `https://`, so it needs the `curl` program on PATH (Windows 10+, macOS and most Linux include it). Ollama uses plain `http://` and needs nothing extra. |
+| `NOVA_EMBED_ENDPOINT`, `NOVA_EMBED_MODEL` | `tpt-nova-rag` tests | Only read by an `#[ignore]`d test that needs a running embeddings server. |
+

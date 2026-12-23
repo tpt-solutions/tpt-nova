@@ -20,12 +20,17 @@
 //! loop stays safe: an agent can reposition and spawn things, but cannot
 //! corrupt engine internals or execute arbitrary code.
 
+pub mod http;
 pub mod llm;
+pub mod preview;
+pub mod replay;
+pub mod schema;
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
 use glam::EulerRot;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use tpt_nova_ecs::transform::{Mesh, MeshKind, Transform};
 use tpt_nova_ecs::{Entity, Quat, Vec3, World};
@@ -53,10 +58,12 @@ pub enum AgentApiError {
     ControlParse(String),
     #[error("splat operation failed: {0}")]
     Splat(String),
+    #[error("unsupported mesh kind: {0} (supported: \"cube\")")]
+    UnsupportedMesh(String),
 }
 
 /// How an agent names the entity it wants to act on.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
 pub enum EntityRef {
     /// A telemetry id, e.g. `"e3#0"`.
     Id(String),
@@ -85,7 +92,7 @@ impl EntityRef {
 }
 
 /// A single mutation an external agent may request.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, JsonSchema)]
 #[serde(rename_all = "snake_case", tag = "op")]
 pub enum AgentCommand {
     /// Spawn a new entity. `name`, if set, is registered for later reference.
@@ -125,7 +132,7 @@ pub enum AgentCommand {
 }
 
 /// The on-disk control file an agent writes for the engine to pick up.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, JsonSchema)]
 pub struct ControlFile {
     pub protocol: u32,
     #[serde(default)]
@@ -205,6 +212,12 @@ pub fn apply_command(world: &mut World, cmd: &AgentCommand) -> Result<(), AgentA
             translation,
             mesh,
         } => {
+            // Validate before spawning so a rejected command leaves no half-built entity.
+            let kind = match mesh.as_deref() {
+                None => None,
+                Some("cube") => Some(MeshKind::Cube),
+                Some(other) => return Err(AgentApiError::UnsupportedMesh(other.to_string())),
+            };
             let e = world.spawn();
             world.add_component(
                 e,
@@ -214,11 +227,7 @@ pub fn apply_command(world: &mut World, cmd: &AgentCommand) -> Result<(), AgentA
                     translation[2],
                 )),
             );
-            if let Some(m) = mesh {
-                let kind = match m.as_str() {
-                    "cube" => MeshKind::Cube,
-                    _ => MeshKind::Cube, // unknown meshes fall back to a cube
-                };
+            if let Some(kind) = kind {
                 world.add_component(e, Mesh { kind });
             }
             if let Some(n) = name {
@@ -554,6 +563,26 @@ mod tests {
         assert!(world.has_component::<Mesh>(e));
         let t = world.get_component::<Transform>(e).unwrap();
         assert_eq!(t.translation, Vec3::new(5.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn apply_spawn_rejects_unknown_mesh_without_spawning() {
+        let mut world = World::new();
+        let err = apply_command(
+            &mut world,
+            &AgentCommand::Spawn {
+                name: Some("ball".into()),
+                translation: [0.0, 0.0, 0.0],
+                mesh: Some("sphere".into()),
+            },
+        )
+        .unwrap_err();
+        assert!(matches!(err, AgentApiError::UnsupportedMesh(ref m) if m == "sphere"));
+        assert_eq!(
+            world.entity_count(),
+            0,
+            "rejected spawn must not leave an entity"
+        );
     }
 
     #[test]
