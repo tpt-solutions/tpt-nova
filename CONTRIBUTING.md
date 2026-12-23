@@ -26,6 +26,15 @@ If an issue involves untrusted input (the agent control file in
 archives in `tpt-nova-export`), say so in the issue title so it can be triaged
 quickly. Do not include working exploit payloads in public issues.
 
+## Local checks (maintainers)
+
+The commit gate runs `cargo fmt --check` and `cargo clippy --workspace --all-targets -- -D warnings`.
+Enable it once per clone with:
+
+```sh
+git config core.hooksPath .githooks
+```
+
 ## License
 
 TPT Nova is dual-licensed under the MIT License or the Apache License, Version

@@ -5,3 +5,7 @@
 Thumbs.db
 __pycache__/
 *.pyc
+
+# Runtime outputs written by tpt-nova-app / tools in the working directory
+nova-telemetry.json
+nova-control.json

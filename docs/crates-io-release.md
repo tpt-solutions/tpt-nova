@@ -15,7 +15,7 @@ excluded.
 Decisions to make before publishing (not yet decided):
 
 - [ ] `tpt-nova-app` (winit shell binary) — publish as a library-style crate, or set `publish = false`?
-- [ ] `tpt-nova-sample-game` (forkable project template) — publish, or set `publish = false`?
+- [x] `tpt-nova-sample-game` (forkable project template) — **publish** (decided 2026-12-24). Last in tier 5.
 - [ ] `tpt-nova-gameplay-example` (player controller example) — publish, or keep as internal example?
 
 Recommendation (revised after checking dependencies): `tpt-nova-sample-game` has no
@@ -45,16 +45,28 @@ can be published until they are fixed.
 - [ ] **Git dependencies block publishing (new, verified).** crates.io rejects any
   dependency declared with `git =`, even an optional one. Affected crates and their
   sources:
-  - `tpt-nova-input`: `tpt-window-core` (git, tpt-window). **Not on crates.io.**
-  - `tpt-nova-render`: `tpt-window` (git). **Not on crates.io.** Also in
-    `tpt-nova-scene-graph` (normal and dev) and `tpt-nova-app`.
-  - `tpt-nova-scene-graph`: `tpt-appfront-canvas-3d` (git, optional). **Not on crates.io.**
-  - `tpt-nova-drivers`: `tpt-wasm`, `tpt-wasm-runtime`, `tpt-wasm-types`,
-    `tpt-wasm-format` (git, optional). **Not on crates.io.**
-  - `tpt-nova-audio`: `tpt-av-cadence-core` and `tpt-av-cadence-flac` (git, pinned to
-    rev `48b8e4b`). **Both exist on crates.io at 0.1.0**, but the pinned git revision may
-    differ from the published API. Switching requires a build check.
-  - `tpt-nova-app`: `tpt-window` (git).
+  Status after the crates.io check (2026-12-23):
+  - `tpt-nova-drivers`: `tpt-wasm`, `tpt-wasm-runtime`, `tpt-wasm-types`, `tpt-wasm-format`
+    **switched to `0.1.0` from crates.io.** `wasm-sandbox` feature checks clean.
+  - `tpt-nova-scene-graph`: `tpt-appfront-canvas-3d` **switched to `0.2.0` from crates.io**
+    (git was 0.1.1). `appfront` feature checks clean. Its remaining blocker is `tpt-window`
+    through `tpt-nova-render`.
+  - `tpt-window` facade: **not on crates.io** (`https://index.crates.io/tp/t-/tpt-window` → 404,
+    crates.io API → 404). Its siblings `tpt-window-core` and others are published. Publish the
+    facade. Until then `tpt-nova-render`, `tpt-nova-scene-graph` (normal and dev), and
+    `tpt-nova-app` stay on git.
+  - **Update 2026-12-24:** `tpt-window` is now on crates.io at 0.1.0 (the index returned 404
+    on 2026-12-23 and 200 today). `tpt-nova-input`, `tpt-nova-render`, `tpt-nova-app` and the
+    `tpt-nova-scene-graph` dev-dependency now use `"0.1.0"` from crates.io. The lockfile has
+    no `tpt-solutions/tpt-window` git source left, and there is one `tpt-window-core` copy.
+    `cargo check --workspace --all-targets` passes. `tpt-nova-input` passes its publish dry-run.
+  - **Update (tpt-prism):** `tpt-prism` and `tpt-prism-gpu` 0.1.0 are now on crates.io, and
+    `tpt-nova-render` pins them as `"0.1.0"` instead of git. The git-dependency blocker is gone.
+    `render` still cannot publish: `cargo publish --dry-run -p tpt-nova-render` fails because the
+    internal `tpt-nova-ecs` (and the other `tpt-nova-*` crates it depends on) are not on
+    crates.io yet. That still blocks `scene-graph` and `app`. It does **not** block
+    `sample-game`: its normal dependency closure has no `render` (checked 2026-12-24).
+  - `tpt-nova-audio`: resolved (see the audio item below).
   - Not published, so irrelevant to this release: `examples/scene-shell` (excluded from the workspace).
 
   Options (decision needed, see section 1):
@@ -65,9 +77,10 @@ can be published until they are fixed.
      (`gameplay-example`, which needs `input`) are then also blocked.
   3. Feature-gate the git-backed code out of the published crates. This is a code change,
      not a manifest change.
-- [ ] **Audio pin vs published cadence.** Decide whether `tpt-nova-audio` should switch
-  from the git pin to `version = "0.1.0"` on crates.io. The git pin was intentional
-  for reproducible builds; `deny.toml` allows the git source for it.
+- [x] **Audio pin vs published cadence.** Decided (2026-12-24): switched to
+  `tpt-av-cadence-core = "0.1.0"` and `tpt-av-cadence-flac = "0.1.0"`. `cargo test -p tpt-nova-audio`
+  passes (29 tests), and `cargo publish --dry-run` passes. `deny.toml` may still list the
+  tpt-cadence git source; check and remove it if it is no longer used.
 - [ ] **crates.io name check.** Confirm all 25 names are free (or owned by us) on crates.io.
 - [ ] **Publish token.** Run `cargo login` yourself in a terminal. Do not store the
   token in this repo or in this file.
@@ -91,9 +104,9 @@ is live on crates.io. Within a tier, order does not matter.
 | Tier | Crate | Internal deps (normal) | Done |
 |------|-------|------------------------|------|
 | 0 | `tpt-nova-ecs` | — | [ ] |
-| 0 | `tpt-nova-input` | — (**blocked**: git dep `tpt-window-core`) | [ ] |
+| 0 | `tpt-nova-input` | — (`tpt-window-core` from crates.io; dry-run passes) | [ ] |
 | 0 | `tpt-nova-ui` | — | [ ] |
-| 0 | `tpt-nova-audio` | — (**blocked**: git-pinned cadence crates; see section 2) | [ ] |
+| 0 | `tpt-nova-audio` | — (cadence crates now from crates.io; dry-run passes) | [ ] |
 | 0 | `tpt-nova-export` | — | [ ] |
 | 1 | `tpt-nova-telemetry` | ecs | [ ] |
 | 1 | `tpt-nova-anim` | ecs | [ ] |
@@ -118,8 +131,9 @@ is live on crates.io. Within a tier, order does not matter.
 
 Notes on the table:
 
-- `tpt-nova-drivers` is blocked by four optional git deps (`tpt-wasm*`) and is not in
-  the table above because it has no internal dependents; add it once unblocked.
+- `tpt-nova-drivers` is no longer git-blocked (tpt-wasm now from crates.io). It is not in
+  the table above because it has no internal dependents; it still needs `tpt-nova-ecs`
+  published first (tier 1) before its dry-run can pass.
 - `tpt-nova-scene-graph` and `tpt-nova-drivers` are workspace members but are not
   listed in `CLAUDE.md`/`README.md`'s crate table. Confirm they are intended for
   release before publishing them.

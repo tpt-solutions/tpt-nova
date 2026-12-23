@@ -1,0 +1,10 @@
+#!/bin/sh
+# Pre-commit gate: formatting and clippy must pass before a commit is recorded.
+# Enable once per clone with:  git config core.hooksPath .githooks
+set -e
+
+echo "pre-commit: cargo fmt --check"
+cargo fmt --all -- --check
+
+echo "pre-commit: cargo clippy (workspace, warnings are errors)"
+cargo clippy --workspace --all-targets -- -D warnings

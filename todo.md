@@ -304,15 +304,13 @@ onboarding/adoption has real friction. This phase tracks closing those gaps.
 - [x] Add example screenshots/a short clip to `GETTING_STARTED.md` — a scene-graph frame (`docs/images/scene_window.png`, cropped from a local GPU capture) and the editor window (`docs/images/editor_window.png`, captured 2026-11-26 on the local GPU).
        `ALPHA_CHECKLIST.md` release-gate item; requires a manual capture step)
 ### Innovative differentiator features (promoted from review discussion, 2026-07-15)
-- [ ] Wire the "Highlight & Fix" typed instruction (once the text-input widget
-       lands) to a real LLM call [decided 2026-11-27: keep the documented hook; the
-       network call stays unwired so the build stays offline and testable. Wire it
-       when a provider and its credential flow are chosen] using `tpt-nova-rag` context, emitting an
-       `AgentCommand` batch through `tpt-nova-agent-api` — turns the scripted
-       `agent_fix_loop.rs` demo into a live, user-triggered fix from the viewport
-       (propose-mode ghost preview + agent-action logging are implemented;
-       the live network LLM call is intentionally left as a documented hook,
-       not wired, to keep the build offline/testable)
+- [x] Wire the "Highlight & Fix" typed instruction to a real LLM call. **Done 2026-12-24:**
+       the provider is chosen (Ollama or OpenRouter) and configured by `NOVA_LLM_PROVIDER`,
+       `NOVA_LLM_MODEL`, and `NOVA_LLM_KEY` (see `GETTING_STARTED.md`). The model's reply is
+       parsed into an `AgentCommand` batch. The editor shows it for review first (Accept / Reject),
+       so nothing applies unless the user accepts. With no provider set, the offline heuristic is
+       used, so the build and tests stay offline. Tests use a local mock HTTP server. The model
+       client is in-house (`tpt-nova-agent-api::http`, no crates; see the 2026-12-24 license note below).
 - [x] Add a "propose" mode that renders an incoming `AgentCommand` batch as a
        ghost/translucent preview (reusing existing gizmo rendering) with
        accept/reject, before it's applied to the world
@@ -362,7 +360,8 @@ onboarding/adoption has real friction. This phase tracks closing those gaps.
       requirement now. Split: Rust hot-reload (`tpt-nova-scripting`) for shipped /
       performance-critical systems; Rhai (`tpt-nova-scripting-embedded`) for AI-generated
       sandboxed logic.
-- [ ] Networking/multiplayer — not in spec or current scope; revisit if needed post-Alpha
+- [ ] Networking/multiplayer — **deferred (decided 2026-12-24):** not in the spec or current scope.
+      Revisit only with a concrete multiplayer use case.
 
 ## Phase 7 audit note (2026-07-15, second pass)
 This pass closed the remaining Phase 7 checklist. As in the prior Phase 6/7 sweeps,
@@ -488,7 +487,8 @@ Current gaps: the renderer draws isotropic billboards (rotation/anisotropic scal
 - [x] Splat telemetry summary (count, bounds, sh_degree, opacity histogram) via `tpt-nova-telemetry`
 - [x] Additive `AgentCommand` variants (`CropSplat`, `RegenerateSplatProxy`) in `tpt-nova-agent-api`; they go through the existing `MAX_COMMANDS_PER_POLL` path
 - [x] Highlight & Fix: region selection over a splat entity yields a splat-subset selection in the AI fix prompt — **done**: `App::splat_selection_notes` runs `select_in_screen_rect` over every `SplatCloud` in the viewport marquee and appends `SplatSelection::prompt_entry` lines (test `highlight_fix_prompt_includes_splat_subset_selection`)
-- [ ] (Stretch) Dynamic splats: per-splat bone weights bound to `tpt-nova-anim` skeletons — not started. Deferred (decided 2026-11-27): it is a stretch item, and the static splat pipeline is complete without it. Pick it up only with a concrete animated-splat use case.
+- Dynamic splats (per-splat bone weights bound to `tpt-nova-anim` skeletons) moved to the
+  Ideas backlog at the end of this file on 2026-12-24.
 
 ### Housekeeping
 - [x] Update `tpt-nova-splat` README and the CLAUDE.md splat blurb once A/B land
@@ -526,3 +526,146 @@ until Phase 10 Step 1 is being implemented (CLAUDE.md: no speculative crates).
 - [x] **Animator:** decided — add the wrapper. `tpt-nova-scene-graph::animator::Animator` wraps `tpt-nova-anim`'s `AnimationGraph` with `add_state`, `play` (hard cut), `crossfade`/`crossfade_default`, `tick`, `current` and `skin_matrices`. `AnimationGraph` gained `jump_to`, `current_state` and `is_blending` for it. Tests: 6 in `animator.rs`, plus `jump_to_cuts_without_blending_and_rejects_unknown_states` in `tpt-nova-anim`. The wrapper is not attached to scene nodes; skinned-mesh rendering in `bake` is still not wired.
 - [x] **External repo:** answered — `tpt-appfront-canvas-3d` did not exist. It now exists in `tpt-appfront` on GitHub (commit 1d9244c, dependency-free `SceneDelegate` and `Viewport3D`, 4 tests).
 - [x] **Backing store:** decided — in-memory only for now. The scene graph stays a plain in-memory tree, and an ECS-backed option is deferred until a measured large-scene need exists. No scene in the repo is large enough to justify it yet.
+
+## Phase 11: Platform Review Follow-ups (2026-12-24 review)
+Source: a read-only platform review on 2026-12-24 (bugs, todos, missing features,
+usability, automation, adoption). Findings were checked against the code by reading and
+grep. Ticked items were done and verified (the check is noted). Open items name the
+decision or blocker that stops them.
+
+### Correctness & dead code
+- [x] `tpt-nova-agent-api` `Spawn` silently turned unknown mesh names into a cube. It now
+      returns `AgentApiError::UnsupportedMesh` before spawning, so a rejected command
+      leaves no entity (test `apply_spawn_rejects_unknown_mesh_without_spawning`).
+- [x] Wire `LlmClient` (`crates/tpt-nova-agent-api/src/llm.rs`). **Done 2026-12-24:**
+      `HttpLlm` supports Ollama (`/api/chat`) and OpenRouter (chat completions, bearer key).
+      `tpt-nova-app` uses it for Highlight & Fix. The key is never echoed in an error (test
+      `http_errors_are_reported_without_the_key`). **Updated 2026-12-24:** the HTTP client is
+      in-house (`crates/tpt-nova-agent-api/src/http.rs`, no crates). `http://` uses `std::net`; `https://`
+      runs the system `curl` with the key on stdin. The `llm` feature is gone.
+- [x] Audit non-test `unwrap()` / `expect()`. The real count is 66, measured before each
+      file's `#[cfg(test)]` block. The earlier figure of about 490 included test code. Each
+      group was inspected: the PLY reader bounds-checks before it slices; the Vibe picker
+      drops NaN distances before `min_by`; the agent-API `unwrap` follows an insert; the
+      rest are invariant-based. No panic was found that input from the control file, a
+      scene, or a PLY file can reach. `run_pipeline` in `tpt-nova-sample-game` still unwraps
+      file IO. That is acceptable for a demo but not for the library.
+- [x] Split `crates/tpt-nova-app/src/main.rs` (was 1,936 lines) into modules: `viewport`,
+      `panels`, `input`, `simulation`, `session`, `control`, `demo`, and `tests`. `main.rs` is
+      now 495 lines. The app's 19 tests pass and clippy is clean.
+- [x] Untracked the generated `crates/tpt-nova-app/nova-telemetry.json`, and gitignored
+      `nova-telemetry.json` and `nova-control.json`.
+- [x] `cargo clippy -p tpt-nova-agent-api --all-targets --features rag -- -D warnings` was
+      failing on two unused imports in `examples/agent_fix_loop.rs`. Fixed. The example runs
+      end to end.
+
+### Documentation consistency
+- [x] CLAUDE.md said physics and 3D colliders used Rapier, and that the app was a winit
+      shell. Both are corrected. The `prism-backend` option is noted, and the "Phase 6
+      complete" status is updated. AGENTS.md already said no Rapier.
+- [x] `docs/AGENT_PROTOCOL.md` said `mesh` accepts "any string". It now documents
+      `UnsupportedMesh`.
+- [x] Cross-crate path dependencies in `tpt-nova-app` now go through `[workspace.dependencies]`
+      (`tpt-nova-editor` and `tpt-nova-overlay` were added there). Other crates still use path
+      dependencies, for example `tpt-nova-agent-api` on `tpt-nova-overlay`.
+- [x] CI check that every workspace member has a row in the README crate table:
+      `scripts/check_readme_crates.sh`, run by the `readme-crates` job. It passes for 29 members.
+
+### Adoption & usability
+- [x] README: "Start a new project" (scaffold script, both platforms), "Templates", and an
+      examples index that maps goals to commands.
+- [x] Per-example docs: all 15 example binaries already had a `//!` header. Verified.
+- [x] `templates/` with three starters, each a workspace member with passing tests:
+      `sprite-2d` (2D physics: a ball settles on a ground box, and two runs are identical),
+      `asset-viewer` (ingests `assets/cube.glb`, and returns `Err` for a malformed file), and
+      `agent-sim` (dry-run, apply, record and replay). All are `publish = false`. Copying one out
+      means replacing its `workspace = true` dependencies with pinned versions.
+- [x] One-command asset import. **Done 2026-12-24:** scene format v3 (`tpt-nova-scene`) adds the
+      optional `collider_3d`, `rigid_body_3d`, `skeleton`, and `mesh_asset` fields. `mesh_asset` is a
+      reference: the path, relative to the scene file, and a SHA-256 of the file. The geometry is not
+      stored. `verify_mesh_asset` detects a changed file. The v2→v3 migration changes no data. Command:
+      `cargo run -p tpt-nova-xtask -- import <file> [--out <scene.ron>]`, which runs ingest, a convex
+      collider, a fixed rigid body, and auto-rig. Tests cover the round trip, the migration, verify,
+      and validation. **Limit:** `MeshKind` still has only `Cube`, so the editor does not draw the
+      imported geometry yet. The scene holds it, and a custom-mesh render path is a separate item.
+- [x] Single env-var reference in `GETTING_STARTED.md` (`NOVA_*` and `--project-dir`).
+- [x] `--project-dir <path>` for `tpt-nova-app`. The telemetry, control and autosave paths are
+      relative, so the flag changes the working directory once at startup. Argument parsing is
+      a pure function with a test.
+- [x] `tools/ai_loop.py` promoted to a cookbook recipe, "Run the agent loop from Python".
+- [x] `?` keyboard help overlay (Shift+/ toggles it, Esc closes it). It is generated from
+      `HELP_LINES`. It builds and passes clippy. **Not yet seen on a GPU.** See the item below.
+- [ ] Look at the `?` overlay and the Highlight & Fix panel on a local GPU
+      (`cargo run -p tpt-nova-app`), and confirm the text fits the panel.
+
+### Automation & CI
+- [x] `cargo deny check licenses bans sources` CI job (`deny`). Passes locally.
+- [x] `cargo publish --dry-run` CI job (`publish-dry-run`) for the five tier-0 crates. Higher
+      tiers need their dependencies on crates.io first, so their dry runs stay manual, per
+      `docs/crates-io-release.md`.
+- [ ] Set the tarpaulin `--fail-under` floor from a measured value. **Decided 2026-12-24:** the
+      floor is set about 5 points below the measured Linux line coverage. It cannot be measured
+      here (`cargo-tarpaulin` is not installed, and the job runs on Linux). Take the number from the
+      `coverage` job's output, then update the flag in `.github/workflows/ci.yml`.
+- [x] Headless `cargo run -p tpt-nova-xtask -- agent-loop --dir <path>`. Verified by writing a
+      control file with a spawn and checking the telemetry shows the new entity.
+- [x] One control protocol. **Done 2026-12-24:** `tools/ai_loop.py` writes the formal `ControlFile`
+      (protocol 1, `set_rotation` by `Id`). `tpt-nova-app` reads the formal format through the same
+      `apply_commands` path as the headless loop. The legacy `set_rotation` file still applies for one
+      release, with a deprecation warning (`control.rs`, test `legacy_set_rotation_still_applies`).
+      Documented in `docs/AGENT_PROTOCOL.md` 1.2 and 6.4.
+- [x] Pre-commit gate at `.githooks/pre-commit` (fmt check, then clippy with warnings as errors).
+      It applies only after `git config core.hooksPath .githooks` is run in each clone. That is
+      not automatic.
+
+### License policy (2026-12-24)
+- [x] Apache-2.0-only exceptions are now zero. `deny.toml` `[licenses.exceptions]` is empty, and
+      `cargo deny check licenses bans sources` passes. Replacements: `smartstring` and
+      `codespan-reporting` (in-house, `crates/vendor/`), `spirv` (generated from the Khronos grammar
+      by `tools/gen_spirv.py`), `reqwest` (in-house HTTP client), `cpal` (output now through
+      `tpt-av-audio-io`). Product trade-off: wgpu GLES dropped.
+- [ ] **Linux audio backend.** `tpt-av-audio-io` reaches PipeWire by shelling out to `pw-cat`.
+      Choose between keeping that and writing a native PipeWire or ALSA backend.
+- [ ] **Audible check.** The `tone` example runs on Windows. Nobody has listened to it yet, and
+      macOS (CoreAudio) is untested.
+
+### Decisions needed
+- [ ] **OpenRouter TLS (`https://`) relies on the system `curl` program.** Per the policy (no
+      Apache-only crates), the HTTP client is in-house. Writing TLS in-house would be unsafe, so
+      `https://` is sent by `curl`. Confirm that this is acceptable, or tell us to restrict hosted
+      providers to a local proxy.
+
+### Publishing blockers
+- [x] Resolve the git dependency `tpt-prism` (optional, `tpt-nova-render`) for crates.io. `tpt-prism`
+      and `tpt-prism-gpu` 0.1.0 are on crates.io, and `tpt-nova-render` now pins them as `"0.1.0"`.
+      `cargo check -p tpt-nova-render --features prism-backend` passes.
+- [ ] Resolve the git dependencies `tpt-appfront-*` and `tpt-shell` (`examples/scene-shell`,
+      excluded from the workspace).
+
+### Innovative differentiators
+- [x] Golden replay: `tpt_nova_agent_api::replay` (`ReplayRecorder`, `verify`). The checked-in
+      session at `crates/tpt-nova-agent-api/tests/golden/session.replay.json` is replayed by a
+      test. It avoids trigonometry so the output matches across platform math libraries.
+- [x] Dry run for agent batches: `tpt_nova_agent_api::preview::preview_commands`. **Narrowed
+      scope:** it validates each command and describes it, and it does not return a full world
+      diff, since `World` has no snapshot. Documented in `docs/AGENT_PROTOCOL.md` 6.2.
+- [x] JSON Schema for the control file and telemetry frame: `docs/schema/*.schema.json`, generated
+      from the Rust types by `examples/export_schemas`. A test fails if they drift.
+- [x] MCP server wrapping the control channel, so MCP clients can drive a running engine. **Done
+      2026-12-24:** `tools/mcp/nova_mcp.py` is a stdio server with four tools (read telemetry, list
+      entities, read control, write commands). It is a Python tool script, not a crate, so it is not in
+      the Cargo workspace and has nothing to publish. Its 12 stdlib tests run with
+      `python -m unittest discover -s tools/mcp`. The engine remains the final validator.
+- [x] Cross-OS determinism: the golden replay test runs under `cargo test --workspace` in the
+      `build-and-test` job, which covers ubuntu, windows and macos. The first CI run on Linux and
+      macOS is the real check, since only Windows ran here.
+
+## Ideas backlog (not scheduled)
+
+Ideas that are not on the roadmap. Move one into a phase only with a concrete use case.
+
+- **Dynamic splats** (moved from Phase 9, 2026-12-24): per-splat bone weights bound to
+  `tpt-nova-anim` skeletons, so a Gaussian splat cloud can deform with a rig. The static splat
+  pipeline is complete without it.
+- **Custom mesh rendering for imported assets:** `MeshKind` has only `Cube`, so imported `.glb`/`.obj`
+  geometry is stored in scenes (as a `mesh_asset` reference) but not drawn yet.

@@ -154,3 +154,51 @@ jobs:
           name: coverage-lcov
           path: coverage/lcov.info
           if-no-files-found: warn
+
+  # License, ban, and source-policy gate (deny.toml). Previously enforced by hand only.
+  deny:
+    name: cargo-deny (licenses, bans, sources)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run cargo-deny
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check licenses bans sources
+
+  # Every workspace member must have a row in README.md's crate table.
+  readme-crates:
+    name: README crate table covers all members
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check README crate table
+        run: bash scripts/check_readme_crates.sh
+
+  # Tier-0 crates have no internal dependencies, so their publish dry run can pass
+  # before anything is on crates.io. Higher tiers need their dependencies published
+  # first and are verified by the release procedure in docs/crates-io-release.md.
+  publish-dry-run:
+    name: cargo publish --dry-run (tier 0)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libx11-dev libxrandr-dev libxi-dev libxcursor-dev \
+            libxkbcommon-dev libwayland-dev libudev-dev \
+            libasound2-dev pkg-config
+
+      - name: Dry-run tier-0 crates
+        run: |
+          for crate in tpt-nova-ecs tpt-nova-input tpt-nova-ui tpt-nova-audio tpt-nova-export; do
+            cargo publish --dry-run -p "$crate"
+          done

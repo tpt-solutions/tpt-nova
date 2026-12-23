@@ -6,8 +6,9 @@ This script demonstrates the closed-loop self-debugging described in the spec:
   1. Read `nova-telemetry.json` (emitted by tpt-nova-app on an interval).
   2. Find the cube entity's current rotation (Euler XYZ) from its Transform.
   3. Nudge the yaw by a small delta (the "AI decision").
-  4. Write `nova-control.json` so the running engine hot-applies the new rotation
-     without a restart.
+  4. Write `nova-control.json` in the formal agent protocol (protocol 1, a
+     `set_rotation` command targeting the entity by id) so the running engine
+     hot-applies the new rotation without a restart. See docs/AGENT_PROTOCOL.md.
 
 Run tpt-nova-app in one terminal, then run this script in another:
 
@@ -27,6 +28,7 @@ TELEMETRY = os.path.join(ROOT, "nova-telemetry.json")
 CONTROL = os.path.join(ROOT, "nova-control.json")
 
 # Euler XYZ order must match glam::EulerRot::XYZ used in tpt-nova-app.
+PROTOCOL_VERSION = 1  # must match tpt_nova_agent_api::PROTOCOL_VERSION
 DELTA_YAW = 0.15  # radians per cycle
 SLEEP = 0.5       # seconds between cycles
 
@@ -48,12 +50,13 @@ def quat_to_euler_xyz(q):
 
 
 def find_cube(telemetry):
+    """Return (entity_id, rotation_quat) for the first entity with a Mesh and a Transform."""
     for ent in telemetry.get("entities", []):
         comps = ent.get("components", {})
         if "Mesh" in comps:
             t = comps.get("Transform")
             if t and "rotation" in t:
-                return t["rotation"]
+                return ent["id"], t["rotation"]
     return None
 
 
@@ -71,10 +74,11 @@ def main():
             time.sleep(SLEEP)
             continue
 
-        quat = find_cube(telemetry)
-        if quat is None:
+        found = find_cube(telemetry)
+        if found is None:
             time.sleep(SLEEP)
             continue
+        entity_id, quat = found
 
         roll, pitch, yaw = quat_to_euler_xyz(quat)
         new_yaw = yaw + DELTA_YAW
@@ -83,7 +87,16 @@ def main():
             f"read yaw={yaw:+.3f} -> write yaw={new_yaw:+.3f}"
         )
 
-        control = {"set_rotation": {"x": roll, "y": new_yaw, "z": pitch}}
+        control = {
+            "protocol": PROTOCOL_VERSION,
+            "commands": [
+                {
+                    "op": "set_rotation",
+                    "target": {"Id": entity_id},
+                    "rotation_euler_xyz": [roll, new_yaw, pitch],
+                }
+            ],
+        }
         with open(CONTROL, "w") as f:
             json.dump(control, f, indent=2)
 

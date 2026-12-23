@@ -460,6 +460,23 @@ real Video-LLM client via `registry.set_provider(Box::new(MyProvider))`.
 
 ---
 
+## Recipe: Import a mesh into a scene
+
+### Goal
+Turn a `.glb`, `.gltf`, or `.obj` file into a scene entity with a collider, a fixed rigid body,
+and an auto-rigged skeleton, without writing code.
+
+### Steps
+1. `cargo run -p tpt-nova-xtask -- import assets/cube.glb`. This writes `assets/cube.scene.ron`
+   next to the source. Use `--out <path>` to pick another file. The output must sit in the asset's
+   folder or one of its parents, because the scene stores the mesh path relative to itself.
+2. Load the scene with `tpt_nova_scene::load_from_file`. Check the file's integrity with
+   `tpt_nova_scene::verify_mesh_asset(&asset, scene_dir)`, which returns `AssetChanged` if the file
+   has changed since import.
+
+The scene stores the path and a SHA-256 of the file, not the geometry. The editor does not draw
+imported meshes yet (see the Ideas backlog in `todo.md`).
+
 ## Recipe: Save / load a scene
 
 ### Goal
@@ -475,10 +492,11 @@ migrations applied automatically.
    handles. `GlobalTransform` is derived after load, not stored.
 3. For in-memory use, `dump_world(&world)` → `to_string(&scene, format)` and
    `from_str(&text, format)` → `load_world(scene)`.
-4. Migrations: `CURRENT_SCENE_VERSION` is `2`. Loading a file newer than the
+4. Migrations: `CURRENT_SCENE_VERSION` is `3`. Loading a file newer than the
    current build errors with `SceneError::UnsupportedVersion`; older files are
    upgraded one version at a time by `migrate` (e.g. v1→v2 attaches a default
-   `Light` to camera entities). Add a new arm to `migrate` when the schema
+   `Light` to camera entities; v2→v3 changes no data, since it only adds optional 3D
+   physics, mesh-asset, and skeleton fields). Add a new arm to `migrate` when the schema
    changes; new component fields should be `#[serde(default)]` optional to stay
    backward compatible.
 
@@ -547,3 +565,36 @@ cargo run -p tpt-nova-sample-game
 - `scripts/fork_sample_game.ps1` — the scaffolding helper.
 - `crates/tpt-nova-sample-game/src/lib.rs` (`run_pipeline`) and `src/main.rs`.
 - `GETTING_STARTED.md` "Run the headless pipeline demo".
+
+## Recipe: Run the agent loop from Python
+
+### Goal
+Drive a running editor from a script in any language, using only the two files it
+watches. No Rust toolchain is needed in the agent's own process.
+
+### Steps
+1. Start the editor: `cargo run -p tpt-nova-app`. Add `--project-dir <path>` to run it
+   from a project folder.
+2. In another terminal, run `python tools/ai_loop.py` (`python3` on Linux and macOS).
+   The script reads `nova-telemetry.json`, finds the cube's yaw, and writes
+   `nova-control.json` with a new rotation. The editor hot-applies it.
+3. To make your own decision, replace the yaw nudge in `tools/ai_loop.py`.
+
+The script writes the formal `ControlFile` protocol (protocol 1). The editor and the
+headless `agent-loop` both read it. See [AGENT_PROTOCOL.md](../docs/AGENT_PROTOCOL.md) 1.2.
+
+### Code
+The control file the script writes, targeting the cube by its telemetry id:
+
+```json
+{
+  "protocol": 1,
+  "commands": [
+    { "op": "set_rotation", "target": { "Id": "e3#0" }, "rotation_euler_xyz": [0.0, 0.6, 0.0] }
+  ]
+}
+```
+
+### See also
+- `tools/ai_loop.py` — the full loop.
+- [AGENT_PROTOCOL.md](../docs/AGENT_PROTOCOL.md) sections 1 and 6.
