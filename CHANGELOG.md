@@ -6,6 +6,8 @@ semantic versioning once it leaves Alpha.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
 ### Fixed
 - **Multiple cubes in one pass:** the live renderer wrote every cube's transform into one
   shared uniform buffer inside the draw loop. All queued writes take effect at submit, so
@@ -178,7 +180,7 @@ semantic versioning once it leaves Alpha.
   pass (duplicate ids, dangling parent/child references) enforced on load, and a
   `SceneError::Validation` variant for corruption handling.
 
-## [0.1.0] — Pre-Alpha foundation
+## [pre-0.1.0] — Pre-Alpha foundation (internal, never published)
 - ECS core, wgpu renderer, Rapier2D/3D physics, glTF/OBJ ingestion with VHACD,
   auto-rigging, skeletal animation, neural materials, audio, scripting
   (Rust hot-reload + Rhai), editor, UI, scene serialization, and telemetry with
