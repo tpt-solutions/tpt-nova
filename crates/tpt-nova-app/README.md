@@ -8,19 +8,39 @@ Part of [TPT Nova](../../README.md), the AI-native, ECS-based real-time engine.
 
 ## Windowing and input
 
-The window comes from `tpt-window` (a git dependency), not `winit`. The caller owns the event loop and renders on event batches. Because `tpt-window` reports physical keys, editor shortcuts use QWERTY letter positions. Text input comes from IME commits.
+The window comes from `tpt-window` (0.1.0 from crates.io), not `winit`. The caller owns the event loop and renders on event batches. Because `tpt-window` reports physical keys, editor shortcuts use QWERTY letter positions. Text input comes from IME commits.
+
+## Module layout
+
+`main.rs` is a thin entry point. The logic lives in focused modules:
+
+| Module | Role |
+|--------|------|
+| `control` | Reads `nova-control.json` and hot-applies agent commands each tick. |
+| `input` | Maps window events to editor actions and the viewport tools. |
+| `panels` | Hierarchy, inspector, asset browser, and toolbar, built on `tpt-nova-ui`. |
+| `session` | Play/pause state and project session handling. |
+| `simulation` | The fixed-timestep simulation step. |
+| `viewport` | The 3D viewport: gizmo drags, marquee selection, and Highlight & Fix. |
+| `demo` | The demo scene (a cube, a camera, and a 4×4×4 demo splat cloud). |
+| `tests` | Unit tests for the modules above. |
+
+`--project-dir <path>` changes the working directory to the project before anything else starts,
+so the control file, telemetry, and scene files are read from and written to that project.
 
 ## Workspace dependencies
 
 - `tpt-nova-ecs`
 - `tpt-nova-input`
-- `tpt-nova-render`
+- `tpt-nova-render` (with the `neural` feature)
 - `tpt-nova-telemetry`
 - `tpt-nova-ui`
 - `tpt-nova-editor`
 - `tpt-nova-overlay`
 - `tpt-nova-neural-materials`
 - `tpt-nova-scene`
+- `tpt-nova-splat`
+- `tpt-nova-agent-api`
 
 ## Testing
 

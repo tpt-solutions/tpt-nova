@@ -26,6 +26,8 @@ distance and pan model in `mixer.rs` (linear pan, not HRTF). Music is decoded fu
 when it starts.
 
 Run `cargo run -p tpt-nova-audio --example tone` to play a 440 Hz tone on the default device.
+CI runs the same example on Ubuntu, Windows, and macOS. It checks that output opens and shuts down cleanly;
+it does not check that sound is heard. A listening check on each platform is still open in `todo.md`.
 
 ## Testing
 
