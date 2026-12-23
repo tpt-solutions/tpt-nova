@@ -1,23 +1,27 @@
 //! 2D audio for TPT Nova: SFX one-shots, looping music, and bus mixing.
 //!
 //! The [`Mixer`] models volume buses (master/SFX/music) with no device
-//! dependency, so it is fully unit-testable. [`AudioEngine`] wires that mixer
-//! to a real output device via `rodio`. Opening the device is best-effort: on a
+//! dependency, so it is fully unit-testable. [`AudioEngine`] mixes voices and
+//! sends them to the OS through `tpt-av-audio-io` (see [`output`]). Decoding uses
+//! rodio's decoders for Ogg Vorbis and MP3. Opening the device is best-effort: on a
 //! headless machine (CI, servers) the engine degrades to a no-op so game code
 //! can call `play_*` unconditionally.
 
 pub mod flac;
 pub mod mixer;
+pub mod output;
 pub mod wav;
 
 use std::io::Cursor;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use rodio::buffer::SamplesBuffer;
 use rodio::source::Source;
-use rodio::stream::{DeviceSinkBuilder, MixerDeviceSink};
-use rodio::{Decoder, Player, Sample, SpatialPlayer};
+use rodio::{Decoder, Sample};
+
+use output::{Command, Output, Playing};
 
 pub use mixer::{spatial_attenuation, Bus, Listener, Mixer, SpatialParams, Vec3};
 
@@ -145,33 +149,35 @@ impl Sound {
     }
 }
 
-/// A single playing SFX voice plus the per-voice volume it was started at.
+/// Where a positional voice sits, and the listener and rolloff it was started with.
+#[derive(Clone, Copy)]
+struct Position {
+    listener: Listener,
+    source: Vec3,
+    params: SpatialParams,
+}
+
+/// A playing voice, as the engine tracks it. The driver thread owns the samples.
 struct Voice {
-    player: Player,
-    volume: f32,
+    id: u64,
     bus: Bus,
+    volume: f32,
+    /// `None` for non-positional sounds (SFX, music).
+    position: Option<Position>,
+    done: Arc<AtomicBool>,
 }
 
-/// A single playing positional (3D) voice, spatialized via `rodio::SpatialPlayer`.
-struct SpatialVoice {
-    player: SpatialPlayer,
-    volume: f32,
-    bus: Bus,
-    /// Cached distance attenuation from the spawn-time `SpatialParams`, so
-    /// volume re-application after a bus/master change keeps the same falloff.
-    attenuation: f32,
-}
-
-/// Owns the audio output device and all currently-playing sounds.
+/// Owns the audio output and all currently-playing sounds.
 ///
 /// Not an ECS resource: it holds a platform audio stream that is not `Send`/
 /// `Sync`, so it lives directly on the application/main thread.
 pub struct AudioEngine {
-    device: Option<MixerDeviceSink>,
+    output: Option<Output>,
     mixer: Mixer,
+    next_id: u64,
     music: Option<Voice>,
     sfx: Vec<Voice>,
-    spatial: Vec<SpatialVoice>,
+    spatial: Vec<Voice>,
 }
 
 impl Default for AudioEngine {
@@ -184,16 +190,10 @@ impl AudioEngine {
     /// Open the default output device. If none is available the engine still
     /// works as a silent no-op.
     pub fn new() -> Self {
-        let device = match DeviceSinkBuilder::open_default_sink() {
-            Ok(d) => Some(d),
-            Err(e) => {
-                log::warn!("tpt-nova-audio: no output device ({e}); running silent");
-                None
-            }
-        };
         AudioEngine {
-            device,
+            output: Output::open_default(),
             mixer: Mixer::new(),
+            next_id: 1,
             music: None,
             sfx: Vec::new(),
             spatial: Vec::new(),
@@ -202,12 +202,13 @@ impl AudioEngine {
 
     /// An engine with no output device, never touching the platform audio
     /// backend. Used by headless tests so CI runners without audio endpoints
-    /// don't open cpal streams (a native crash there cannot be caught).
+    /// don't open streams.
     #[cfg(test)]
     fn headless() -> Self {
         AudioEngine {
-            device: None,
+            output: None,
             mixer: Mixer::new(),
+            next_id: 1,
             music: None,
             sfx: Vec::new(),
             spatial: Vec::new(),
@@ -216,7 +217,7 @@ impl AudioEngine {
 
     /// True if a real output device is available.
     pub fn is_active(&self) -> bool {
-        self.device.is_some()
+        self.output.is_some()
     }
 
     pub fn mixer(&self) -> &Mixer {
@@ -229,15 +230,18 @@ impl AudioEngine {
         self.sfx.len()
     }
 
+    /// Number of currently-tracked positional (3D) voices.
+    pub fn active_spatial(&self) -> usize {
+        self.spatial.len()
+    }
+
     /// Play a positional (3D) sound at `source` relative to `listener`.
     ///
-    /// Binaural panning is handled by `rodio::SpatialPlayer` from the listener's
-    /// ear positions; the engine applies the master/bus/sound gain on top, and
-    /// layers the caller's [`SpatialParams`] distance-rolloff model
-    /// (`ref_distance`/`max_distance`/`rolloff`) so a designer-tuned falloff is
-    /// actually applied rather than silently ignored. Returns `true` if a voice
-    /// was started. Falls back to a silent no-op (returns `false`) when no output
-    /// device is available, so callers can play unconditionally.
+    /// The left/right gains come from [`Mixer::spatial_gain`]: distance rolloff
+    /// from `params` (`ref_distance`/`max_distance`/`rolloff`), then a linear pan
+    /// from the listener's right vector. Master, bus, and sound gain apply on top.
+    /// Returns `true` if a voice was started. Without an output device it returns
+    /// `false`, so callers can play unconditionally.
     pub fn play_spatial(
         &mut self,
         sound: &Sound,
@@ -247,100 +251,50 @@ impl AudioEngine {
         bus: Bus,
         sound_volume: f32,
     ) -> bool {
-        let device = match self.device.as_ref() {
-            Some(d) => d,
-            None => return false,
+        let position = Position {
+            listener: *listener,
+            source,
+            params: *params,
         };
-        let decoded = match sound.decode() {
-            Ok(s) => s,
-            Err(e) => {
-                log::warn!("tpt-nova-audio: failed to decode spatial sfx: {e}");
-                return false;
+        match self.start(sound, false, bus, sound_volume, Some(position)) {
+            Some(voice) => {
+                self.spatial.push(voice);
+                true
             }
-        };
-        // Designer-controlled distance attenuation from `SpatialParams`. This is
-        // layered on top of rodio's own internal distance model, so the rolloff
-        // shape the caller asked for is genuinely applied (a source past
-        // `max_distance` is forced silent regardless of rodio's model).
-        let att = spatial_attenuation(listener, source, params).max(0.0);
-        let (left_ear, right_ear) = listener.ear_positions(0.1);
-        let player = SpatialPlayer::connect_new(device.mixer(), source, left_ear, right_ear);
-        player.append(decoded);
-        player.set_volume((self.mixer.gain(bus, sound_volume) * att).max(0.0));
-        self.spatial.push(SpatialVoice {
-            player,
-            volume: sound_volume,
-            bus,
-            attenuation: att,
-        });
-        true
-    }
-
-    /// Number of currently-tracked positional (3D) voices.
-    pub fn active_spatial(&self) -> usize {
-        self.spatial.len()
-    }
-
-    fn new_player(&self) -> Option<Player> {
-        self.device.as_ref().map(|d| Player::connect_new(d.mixer()))
+            None => false,
+        }
     }
 
     /// Play a one-shot effect at `volume` (relative to the SFX bus).
     /// Returns true if a voice was started.
     pub fn play_sfx(&mut self, sound: &Sound, volume: f32) -> bool {
-        let player = match self.new_player() {
-            Some(p) => p,
-            None => return false,
-        };
-        let source = match sound.decode() {
-            Ok(s) => s,
-            Err(e) => {
-                log::warn!("tpt-nova-audio: failed to decode sfx: {e}");
-                return false;
+        match self.start(sound, false, Bus::Sfx, volume, None) {
+            Some(voice) => {
+                self.sfx.push(voice);
+                true
             }
-        };
-        player.append(source);
-        player.set_volume(self.mixer.gain(Bus::Sfx, volume));
-        self.sfx.push(Voice {
-            player,
-            volume,
-            bus: Bus::Sfx,
-        });
-        true
+            None => false,
+        }
     }
 
     /// Start (or replace) the looping/one-shot background music.
     /// Returns true if playback started.
     pub fn play_music(&mut self, sound: &Sound, looping: bool) -> bool {
         self.stop_music();
-        let player = match self.new_player() {
-            Some(p) => p,
-            None => return false,
-        };
-        let decoded = match sound.decode() {
-            Ok(s) => s,
-            Err(e) => {
-                log::warn!("tpt-nova-audio: failed to decode music: {e}");
-                return false;
+        match self.start(sound, looping, Bus::Music, 1.0, None) {
+            Some(voice) => {
+                self.music = Some(voice);
+                true
             }
-        };
-        if looping {
-            player.append(decoded.repeat_infinite());
-        } else {
-            player.append(decoded);
+            None => false,
         }
-        player.set_volume(self.mixer.gain(Bus::Music, 1.0));
-        self.music = Some(Voice {
-            player,
-            volume: 1.0,
-            bus: Bus::Music,
-        });
-        true
     }
 
     pub fn stop_music(&mut self) {
         if let Some(v) = self.music.take() {
-            v.player.stop();
+            if let Some(out) = &self.output {
+                out.send(Command::Stop { id: v.id });
+            }
         }
     }
 
@@ -354,24 +308,90 @@ impl AudioEngine {
         self.reapply_volumes();
     }
 
-    /// Re-apply mixer gains to every live voice (after a volume change).
-    fn reapply_volumes(&mut self) {
-        for v in &self.sfx {
-            v.player.set_volume(self.mixer.gain(v.bus, v.volume));
+    /// Decode `sound`, start it on the driver, and return the voice record.
+    /// `None` when there is no output or the sound cannot be decoded.
+    fn start(
+        &mut self,
+        sound: &Sound,
+        looping: bool,
+        bus: Bus,
+        volume: f32,
+        position: Option<Position>,
+    ) -> Option<Voice> {
+        self.output.as_ref()?;
+        let decoded = match sound.decode() {
+            Ok(d) => d,
+            Err(e) => {
+                log::warn!("tpt-nova-audio: failed to decode sound: {e}");
+                return None;
+            }
+        };
+        let channels = decoded.channels().get() as usize;
+        let rate = decoded.sample_rate().get();
+        let interleaved: Vec<f32> = decoded.collect();
+        let samples = output::to_stereo_output_rate(&interleaved, channels, rate);
+
+        let id = self.next_id;
+        self.next_id += 1;
+        let voice = Voice {
+            id,
+            bus,
+            volume,
+            position,
+            done: Arc::new(AtomicBool::new(false)),
+        };
+        let [left, right] = self.gains_for(&voice);
+        if let Some(out) = &self.output {
+            out.send(Command::Start(Playing {
+                id,
+                samples,
+                looping,
+                left,
+                right,
+                done: voice.done.clone(),
+            }));
         }
-        if let Some(v) = &self.music {
-            v.player.set_volume(self.mixer.gain(v.bus, v.volume));
-        }
-        for v in &self.spatial {
-            v.player
-                .set_volume((self.mixer.gain(v.bus, v.volume) * v.attenuation).max(0.0));
+        Some(voice)
+    }
+
+    /// Current left/right gains for a voice, from the mixer and its position.
+    fn gains_for(&self, v: &Voice) -> [f32; 2] {
+        match &v.position {
+            None => {
+                let g = self.mixer.gain(v.bus, v.volume).max(0.0);
+                [g, g]
+            }
+            Some(p) => {
+                let [l, r] =
+                    self.mixer
+                        .spatial_gain(&p.listener, p.source, &p.params, v.bus, v.volume);
+                [l.max(0.0), r.max(0.0)]
+            }
         }
     }
 
-    /// Drop finished SFX voices. Call once per frame.
+    /// Re-apply mixer gains to every live voice (after a volume change).
+    fn reapply_volumes(&mut self) {
+        let Some(out) = &self.output else { return };
+        let voices = self
+            .sfx
+            .iter()
+            .chain(self.music.iter())
+            .chain(self.spatial.iter());
+        for v in voices {
+            let [left, right] = self.gains_for(v);
+            out.send(Command::Gain {
+                id: v.id,
+                left,
+                right,
+            });
+        }
+    }
+
+    /// Drop finished voices. Call once per frame.
     pub fn update(&mut self) {
-        self.sfx.retain(|v| !v.player.empty());
-        self.spatial.retain(|v| !v.player.empty());
+        self.sfx.retain(|v| !v.done.load(Ordering::SeqCst));
+        self.spatial.retain(|v| !v.done.load(Ordering::SeqCst));
     }
 }
 

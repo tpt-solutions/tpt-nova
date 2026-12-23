@@ -7,8 +7,10 @@ All notable changes to this crate are recorded here. The format follows
 ## [Unreleased]
 
 ### Changed
+- Playback no longer uses rodio's device sink or `SpatialPlayer`. Voices are mixed in `output.rs` and sent to the OS through `tpt-av-audio-io` (MIT OR Apache-2.0). `cpal` is no longer in the dependency tree, so the Apache-2.0-only exception is removed. Positional voices use linear pan from `Mixer::spatial_gain` in place of rodio's binaural panning. Music is decoded fully into memory.
+- Linux output goes through PipeWire's `pw-cat` tool (`tpt-av-audio-io`). A native PipeWire or ALSA backend is still to do.
 - Renamed the package from `nova-audio` to `tpt-nova-audio` (workspace-wide `tpt-nova-` crate prefix).
-- rodio is narrowed to the `playback` feature plus the `lewton` (Ogg Vorbis) and `minimp3` (MP3) decoders. The `symphonia` decoder stack is removed (MPL-2.0).
+- rodio is narrowed to the `lewton` (Ogg Vorbis) and `minimp3` (MP3) decoders. The `symphonia` decoder stack is removed (MPL-2.0).
 
 ### Added
 - In-house WAV decoder (`wav.rs`). rodio's own WAV path needs `hound`, which is Apache-2.0 only.
