@@ -10,4 +10,5 @@ All notable changes to this crate are recorded here. The format follows
 - Renamed the package from `nova-telemetry` to `tpt-nova-telemetry` (workspace-wide `tpt-nova-` crate prefix).
 
 ### Added
+- `JsonSchema` derive (`schemars`) on the telemetry frame types, so the checked-in schema in `tpt-nova-agent-api`'s `docs/schema/` comes from the Rust types.
 - Per-crate `README.md`, `CHANGELOG.md`, `keywords`, and `categories` metadata.

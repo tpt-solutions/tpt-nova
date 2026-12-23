@@ -6,6 +6,12 @@ Structured JSON and MessagePack telemetry of ECS state, emitted so external AI a
 
 Part of [TPT Nova](../../README.md), the AI-native, ECS-based real-time engine.
 
+## Schema
+
+The telemetry frame types derive `schemars::JsonSchema`. The checked-in schema
+(`docs/schema/telemetry-frame.schema.json`) is generated from them by
+`cargo run -p tpt-nova-agent-api --example export_schemas`, so agents can validate the frames they read.
+
 ## Workspace dependencies
 
 - `tpt-nova-ecs`
