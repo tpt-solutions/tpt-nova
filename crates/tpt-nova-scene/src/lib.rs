@@ -18,15 +18,20 @@
 use std::collections::HashSet;
 use std::path::Path;
 
+use glam::Mat4;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use tpt_nova_anim::{Bone, Skeleton};
+use tpt_nova_ecs::component::Component;
 use tpt_nova_ecs::light::Light;
 use tpt_nova_ecs::scene_graph::{Children, Parent};
 use tpt_nova_ecs::transform::{Camera, GlobalTransform, Mesh, Transform};
 use tpt_nova_ecs::{Entity, World};
+use tpt_nova_ingest::{Collider3D, RigidBody3D};
 use tpt_nova_physics::{Collider2D, RigidBody2D};
 
 /// The scene schema version this build reads and writes.
-pub const CURRENT_SCENE_VERSION: u32 = 2;
+pub const CURRENT_SCENE_VERSION: u32 = 3;
 
 /// Errors raised while loading a scene.
 #[derive(Debug, thiserror::Error)]
@@ -45,6 +50,12 @@ pub enum SceneError {
     UnknownExtension,
     #[error("scene failed validation: {0}")]
     Validation(String),
+    #[error("mesh asset {path} changed: expected hash {expected}, found {actual}")]
+    AssetChanged {
+        path: String,
+        expected: String,
+        actual: String,
+    },
 }
 
 /// A complete, versioned snapshot of an ECS world.
@@ -81,6 +92,104 @@ pub struct EntityRecord {
     /// Child entities, by original id.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub children: Vec<u32>,
+    /// Convex-hull collider for 3D physics (v3+).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collider_3d: Option<Collider3D>,
+    /// 3D rigid body (v3+).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rigid_body_3d: Option<RigidBody3D>,
+    /// Reference to an imported mesh file (v3+). The geometry is not stored here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mesh_asset: Option<MeshAsset>,
+    /// Bone hierarchy (v3+).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skeleton: Option<SkeletonRecord>,
+}
+
+/// A reference to a mesh file on disk (v3+).
+///
+/// The scene stores the path and a SHA-256 of the file bytes, not the geometry.
+/// [`verify_mesh_asset`] checks that the file still matches the hash.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MeshAsset {
+    /// Path to the source file, relative to the scene file's directory.
+    pub path: String,
+    /// Lowercase hex SHA-256 of the file's bytes at import time.
+    pub content_hash: String,
+}
+
+impl Component for MeshAsset {}
+
+/// A serializable bone hierarchy (v3+). Mirrors [`tpt_nova_anim::Skeleton`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SkeletonRecord {
+    pub bones: Vec<BoneRecord>,
+}
+
+/// One bone in a [`SkeletonRecord`]. Matrices are column-major, 16 floats each.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BoneRecord {
+    pub name: String,
+    /// Index of the parent bone. It must be smaller than this bone's index.
+    pub parent: Option<usize>,
+    pub rest_local: [f32; 16],
+    pub inverse_bind_pose: [f32; 16],
+}
+
+impl SkeletonRecord {
+    pub fn from_skeleton(skeleton: &Skeleton) -> Self {
+        SkeletonRecord {
+            bones: skeleton
+                .bones
+                .iter()
+                .map(|b| BoneRecord {
+                    name: b.name.clone(),
+                    parent: b.parent,
+                    rest_local: b.rest_local.to_cols_array(),
+                    inverse_bind_pose: b.inverse_bind_pose.to_cols_array(),
+                })
+                .collect(),
+        }
+    }
+
+    pub fn to_skeleton(&self) -> Skeleton {
+        Skeleton {
+            bones: self
+                .bones
+                .iter()
+                .map(|b| Bone {
+                    name: b.name.clone(),
+                    parent: b.parent,
+                    inverse_bind_pose: Mat4::from_cols_array(&b.inverse_bind_pose),
+                    rest_local: Mat4::from_cols_array(&b.rest_local),
+                })
+                .collect(),
+        }
+    }
+}
+
+/// Lowercase hex SHA-256 of `bytes`. This is the digest stored in [`MeshAsset`].
+pub fn content_hash(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// Check that the file behind `asset` (resolved against `base_dir`) still has the
+/// hash recorded at import. Returns [`SceneError::AssetChanged`] if it differs, or
+/// an I/O error if the file is missing.
+pub fn verify_mesh_asset(asset: &MeshAsset, base_dir: &Path) -> Result<(), SceneError> {
+    let bytes = std::fs::read(base_dir.join(&asset.path))?;
+    let actual = content_hash(&bytes);
+    if actual != asset.content_hash {
+        return Err(SceneError::AssetChanged {
+            path: asset.path.clone(),
+            expected: asset.content_hash.clone(),
+            actual,
+        });
+    }
+    Ok(())
 }
 
 /// Serialization format for a scene on disk.
@@ -114,6 +223,12 @@ pub fn dump_world(world: &World) -> SceneFile {
             light: world.get_component::<Light>(e).copied(),
             parent,
             children,
+            collider_3d: world.get_component::<Collider3D>(e).cloned(),
+            rigid_body_3d: world.get_component::<RigidBody3D>(e).copied(),
+            mesh_asset: world.get_component::<MeshAsset>(e).cloned(),
+            skeleton: world
+                .get_component::<Skeleton>(e)
+                .map(SkeletonRecord::from_skeleton),
         });
     }
     // Stable ordering so serialized output is deterministic.
@@ -168,6 +283,18 @@ pub fn load_world(mut scene: SceneFile) -> Result<World, SceneError> {
         if let Some(l) = record.light {
             world.add_component(e, l);
         }
+        if let Some(col) = &record.collider_3d {
+            world.add_component(e, col.clone());
+        }
+        if let Some(rb) = record.rigid_body_3d {
+            world.add_component(e, rb);
+        }
+        if let Some(ma) = &record.mesh_asset {
+            world.add_component(e, ma.clone());
+        }
+        if let Some(sk) = &record.skeleton {
+            world.add_component(e, sk.to_skeleton());
+        }
         if let Some(pid) = record.parent {
             if let Some(&pe) = remap.get(&pid) {
                 world.add_component(e, Parent(pe));
@@ -203,6 +330,9 @@ pub fn migrate(scene: &mut SceneFile) -> Result<(), SceneError> {
         if scene.version == 1 {
             migrate_v1_to_v2(scene);
         }
+        if scene.version == 2 {
+            migrate_v2_to_v3(scene);
+        }
         // Future version bumps add their own `if scene.version == N` arm here.
         scene.version += 1;
     }
@@ -223,6 +353,12 @@ fn migrate_v1_to_v2(scene: &mut SceneFile) {
         }
     }
 }
+
+/// v2→v3 schema migration.
+///
+/// Version 3 adds optional 3D physics, mesh-asset and skeleton fields. All of them
+/// are absent in v2 files, so the upgrade changes no data.
+fn migrate_v2_to_v3(_scene: &mut SceneFile) {}
 
 /// Structural validation of a scene graph before instantiation.
 ///
@@ -256,6 +392,34 @@ pub fn validate(scene: &SceneFile) -> Result<(), SceneError> {
                     "entity {} references missing child {}",
                     r.id, c
                 )));
+            }
+        }
+        if let Some(asset) = &r.mesh_asset {
+            if asset.path.is_empty() {
+                return Err(SceneError::Validation(format!(
+                    "entity {} has an empty mesh asset path",
+                    r.id
+                )));
+            }
+            if asset.content_hash.len() != 64
+                || !asset.content_hash.bytes().all(|b| b.is_ascii_hexdigit())
+            {
+                return Err(SceneError::Validation(format!(
+                    "entity {} has a malformed mesh asset hash",
+                    r.id
+                )));
+            }
+        }
+        if let Some(skeleton) = &r.skeleton {
+            for (i, bone) in skeleton.bones.iter().enumerate() {
+                if let Some(p) = bone.parent {
+                    if p >= i {
+                        return Err(SceneError::Validation(format!(
+                            "entity {} bone {} has parent {} that does not come before it",
+                            r.id, i, p
+                        )));
+                    }
+                }
             }
         }
     }
@@ -492,5 +656,125 @@ mod tests {
         };
         assert!(matches!(validate(&scene), Err(SceneError::Validation(_))));
         assert!(matches!(load_world(scene), Err(SceneError::Validation(_))));
+    }
+}
+
+#[cfg(test)]
+mod v3_tests {
+    use super::*;
+    use tpt_nova_anim::{Bone, Skeleton};
+    use tpt_nova_ingest::{BodyKind3D, Collider3D, ConvexPart, RigidBody3D};
+
+    fn tetra() -> ConvexPart {
+        ConvexPart {
+            vertices: vec![
+                [0.0, 0.0, 0.0],
+                [1.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0],
+                [0.0, 0.0, 1.0],
+            ],
+            indices: vec![[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]],
+        }
+    }
+
+    fn imported_world() -> World {
+        let mut world = World::new();
+        let e = world.spawn();
+        world.add_component(e, Transform::default());
+        world.add_component(
+            e,
+            Collider3D {
+                parts: vec![tetra()],
+                ..Default::default()
+            },
+        );
+        world.add_component(
+            e,
+            RigidBody3D {
+                kind: BodyKind3D::Fixed,
+                ..Default::default()
+            },
+        );
+        world.add_component(
+            e,
+            MeshAsset {
+                path: "cube.glb".into(),
+                content_hash: content_hash(b"cube"),
+            },
+        );
+        let skeleton = Skeleton {
+            bones: vec![
+                Bone::new("root", None, Mat4::from_translation(glam::Vec3::Y)),
+                Bone::new("tip", Some(0), Mat4::from_translation(glam::Vec3::X)),
+            ],
+        }
+        .finalize();
+        world.add_component(e, skeleton);
+        world
+    }
+
+    #[test]
+    fn v3_round_trip_keeps_3d_components_asset_and_skeleton() {
+        let scene = dump_world(&imported_world());
+        assert_eq!(scene.version, 3);
+        let text = to_string(&scene, SceneFormat::Ron).unwrap();
+        let parsed = from_str(&text, SceneFormat::Ron).unwrap();
+        let world = load_world(parsed).unwrap();
+
+        let e = world.entities()[0];
+        assert_eq!(world.get_component::<Collider3D>(e).unwrap().parts.len(), 1);
+        assert_eq!(
+            world.get_component::<RigidBody3D>(e).unwrap().kind,
+            BodyKind3D::Fixed
+        );
+        assert_eq!(
+            world.get_component::<MeshAsset>(e).unwrap().content_hash,
+            content_hash(b"cube")
+        );
+        let sk = world.get_component::<Skeleton>(e).unwrap();
+        assert_eq!(sk.bones.len(), 2);
+        assert_eq!(sk.bones[1].parent, Some(0));
+        assert!(sk.bones[1]
+            .rest_local
+            .abs_diff_eq(Mat4::from_translation(glam::Vec3::X), 1e-6));
+    }
+
+    #[test]
+    fn v2_scene_migrates_without_changing_data() {
+        let mut scene = dump_world(&World::new());
+        scene.version = 2;
+        migrate(&mut scene).unwrap();
+        assert_eq!(scene.version, CURRENT_SCENE_VERSION);
+    }
+
+    #[test]
+    fn verify_mesh_asset_detects_a_changed_file() {
+        let dir = std::env::temp_dir().join(format!("nova_scene_asset_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("m.bin"), b"first").unwrap();
+        let asset = MeshAsset {
+            path: "m.bin".into(),
+            content_hash: content_hash(b"first"),
+        };
+        assert!(verify_mesh_asset(&asset, &dir).is_ok());
+
+        std::fs::write(dir.join("m.bin"), b"second").unwrap();
+        assert!(matches!(
+            verify_mesh_asset(&asset, &dir),
+            Err(SceneError::AssetChanged { .. })
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn validate_rejects_forward_bone_parent_and_bad_hash() {
+        let mut scene = dump_world(&imported_world());
+        let sk = scene.entities[0].skeleton.as_mut().unwrap();
+        sk.bones[0].parent = Some(1);
+        assert!(matches!(validate(&scene), Err(SceneError::Validation(_))));
+
+        let mut scene = dump_world(&imported_world());
+        scene.entities[0].mesh_asset.as_mut().unwrap().content_hash = "not-hex".into();
+        assert!(matches!(validate(&scene), Err(SceneError::Validation(_))));
     }
 }

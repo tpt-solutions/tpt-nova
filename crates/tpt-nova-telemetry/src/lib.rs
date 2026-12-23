@@ -10,6 +10,7 @@ use std::fs::OpenOptions;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tpt_nova_ecs::scene_graph::Parent;
@@ -17,7 +18,7 @@ use tpt_nova_ecs::transform::{Camera, GlobalTransform, Mesh, Transform};
 use tpt_nova_ecs::{Children, World};
 
 /// Top-level telemetry payload emitted each interval.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct TelemetryFrame {
     pub schema_version: u32,
     pub tick: u64,
@@ -26,7 +27,7 @@ pub struct TelemetryFrame {
 }
 
 /// One entity's dumpable components.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct EntityDump {
     pub id: String,
     pub components: HashMap<String, Value>,

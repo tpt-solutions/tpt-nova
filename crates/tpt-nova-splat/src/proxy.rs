@@ -18,6 +18,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use tpt_nova_ecs::transform::Transform;
 use tpt_nova_ecs::{Entity, World};
@@ -29,7 +30,7 @@ use tpt_nova_ingest::Collider3D;
 use crate::{SplatCloud, SplatError};
 
 /// Tunable proxy-generation parameters (serializable so they can live in a scene).
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ProxyParams {
     /// Splats with opacity below this are dropped as floaters.
     pub opacity_threshold: f32,

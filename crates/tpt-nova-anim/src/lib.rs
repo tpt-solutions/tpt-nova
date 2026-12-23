@@ -78,6 +78,8 @@ pub struct Skeleton {
     pub bones: Vec<Bone>,
 }
 
+impl Component for Skeleton {}
+
 impl Skeleton {
     /// Build a skeleton and bake inverse-bind matrices from each bone's world
     /// rest transform. Call once after constructing [`Bone`]s with their
