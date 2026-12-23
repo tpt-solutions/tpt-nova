@@ -19,6 +19,41 @@ semantic versioning once it leaves Alpha.
 - **`getrandom` on wasm32:** uses the `wasm_js` backend (`tpt-nova-app`).
 
 ### Added
+- **Scene format v3** (`tpt-nova-scene`): `CURRENT_SCENE_VERSION` is `3`. A `MeshAsset`
+  component references an imported mesh file by path and SHA-256 digest, and
+  `verify_mesh_asset` rejects a file that has changed since import. Scene files also carry
+  3D collider, rigid-body, and skeleton records. The v2 → v3 migration is a no-op, because
+  the new fields default when absent.
+- **`tpt-nova-xtask import`:** ingests a `.glb`, `.gltf`, or `.obj` file into a scene file as
+  a mesh reference (`--out` sets the scene path).
+- **Agent API over HTTP** (`tpt-nova-agent-api`): an in-house HTTP/1.1 client (`http.rs`) with
+  no crate dependencies. `https://` requests go through the system `curl`, and the API key
+  is passed on curl's stdin, never on its command line. Ollama and OpenRouter providers
+  (`llm.rs`) are configured with `NOVA_LLM_PROVIDER`, `NOVA_LLM_MODEL`, `NOVA_LLM_ENDPOINT`,
+  and `NOVA_LLM_KEY`.
+- **Agent API tooling:** JSON Schemas for the control file and telemetry frame in
+  `docs/schema/` (regenerate with `export_schemas`), golden-session replay (`replay`), and a
+  dry-run `preview_commands` that checks a batch without changing the world.
+- **Prism render backend** (`tpt-nova-render`, `prism-backend` feature): draws cubes and
+  sprites on `tpt-prism` (DX12 on Windows, Vulkan elsewhere). Cubes are lit by the world's
+  directional light and cast a shadow from a 1024 × 1024 depth map. Examples: `prism_cube`
+  and `cube_bench`.
+- **Audio output** (`tpt-nova-audio`): voices are mixed in-house (`output.rs`) and sent to the
+  default device through `tpt-av-audio-io` (WASAPI, CoreAudio, or PipeWire via `pw-cat`).
+  `examples/tone.rs` plays a 440 Hz test tone.
+- **MCP server** (`tools/mcp/nova_mcp.py`): a standard-library stdio MCP server that reads
+  telemetry, lists entities, reads the control file, and writes checked agent commands.
+- **Starter templates:** `templates/sprite-2d`, `templates/asset-viewer`, and
+  `templates/agent-sim` are workspace members with passing tests.
+- **Vendored in-house crates:** `crates/vendor/smartstring`, `codespan-reporting`, and
+  `spirv` replace the MPL-2.0 and Apache-2.0-only crates they stand in for. They are patched
+  in through `[patch.crates-io]`. `spirv` is generated from the Khronos grammar by
+  `tools/gen_spirv.py`.
+- **CI and developer tooling:** a `cargo-deny` licence gate, a README crate-table check
+  (`scripts/check_readme_crates.sh`), a tier-0 `cargo publish --dry-run`, an audio smoke test
+  on Ubuntu, Windows, and macOS, a check that `curl` is present on every runner, and a
+  `.githooks/pre-commit` hook (fmt and clippy with warnings as errors). Enable the hook with
+  `git config core.hooksPath .githooks`.
 - **Offscreen rendering:** `tpt_nova_render::OffscreenRenderer` renders the cube pass into an
   RGBA8 texture and reads it back, with no window. `AppfrontScene::present` uses it, so the
   appfront bridge now produces frames (`last_frame()`) instead of always reporting
@@ -46,13 +81,28 @@ semantic versioning once it leaves Alpha.
   tpt-cadence crates.
 
 ### Changed
+- **Render backends:** wgpu moves behind a `wgpu-backend` feature (on by default). The shared
+  cube geometry and sprite batching move to `geometry.rs` and `sprite_data.rs`, so both
+  backends use them. A `prism-backend` build has no wgpu or naga in its dependency tree. The
+  GLES backend is dropped to stay within the licence policy.
+- **Agent API:** the `llm` feature is removed. The HTTP clients are always compiled, and
+  `reqwest` is no longer a dependency.
+- **Audio playback:** rodio is narrowed to the `lewton` (Ogg Vorbis) and `minimp3` (MP3)
+  decoders, with its `playback` feature off, so `cpal` is no longer in the tree.
+- **Application shell:** `tpt-nova-app`'s `main.rs` is a thin entry point. The logic lives in
+  `control`, `input`, `panels`, `session`, `simulation`, `viewport`, and `demo` modules, with
+  tests in `tests.rs`.
+- **Git dependencies replaced:** where a published version exists, `tpt-window`,
+  `tpt-window-core`, `tpt-wasm`, and `tpt-appfront-canvas-3d` come from crates.io instead of
+  git. `tpt-prism` and `tpt-prism-gpu` are git dependencies on `tpt-solutions/tpt-prism`.
 - **RAG embeddings:** `tpt-nova-rag`'s `real-embeddings` feature no longer pulls in `fastembed`
   and its ONNX runtime. `RealEmbedder` calls a local embeddings server (Ollama or
   `llama-server --embedding`) over plain HTTP, so the feature adds no dependencies and the
   Apache-2.0-only and CDLA license failures from that tree are gone.
 - **Windowing:** the editor and input use `tpt-window` instead of `winit`. The renderer creates
   its surface from `tpt-window` raw handles, and the app runs a caller-owned loop. `tpt-window`
-  and `tpt-wasm` are git dependencies from `github.com/tpt-solutions`, allowed in `deny.toml`.
+  and `tpt-wasm` were git dependencies from `github.com/tpt-solutions`. They now resolve from
+  crates.io where published (see above).
 - **Crate prefix:** every workspace crate is now `tpt-nova-*` (package names,
   directories under `crates/`, and Rust import paths `tpt_nova_*`). Example:
   `nova-ecs` is now `tpt-nova-ecs`. The `nova-control.json` and
@@ -78,10 +128,11 @@ semantic versioning once it leaves Alpha.
     pinned to a commit in `Cargo.toml`. rodio's own FLAC path needs `claxon`, so it is not used.
   - `tpt-nova-ingest::decompose_convex` takes `DecompositionParams` (was
     `VHACDParameters`). `tpt-nova-audio::Sound::decode` returns `Decoded`.
-  - Still Apache-2.0-only via the platform stack, listed as exceptions in
-    `deny.toml`: `cpal` (audio output), and the wgpu/naga helpers. `smartstring` (MPL-2.0,
-    via `rhai`) is also an exception. The `winit` and its windowing exceptions were
-    removed once the windowing shell moved to `tpt-window`.
+  - The `deny.toml` exception list is now empty. The last entries were `cpal` (audio output),
+    the wgpu/naga helpers, and `smartstring` (MPL-2.0, via `rhai`). `cpal` is gone with rodio's
+    playback feature, and `smartstring`, `codespan-reporting`, and `spirv` are in-house
+    replacements under `crates/vendor/`. The `winit` exceptions went when the windowing shell
+    moved to `tpt-window`.
 - **`deny.toml`** at the workspace root enforces the license allow-list
   (MIT, BSD, ISC, Zlib, 0BSD, Unicode, CC0, Unlicense). Apache-2.0 is not
   allowed on its own, so Apache-only crates fail unless they have an exception.
