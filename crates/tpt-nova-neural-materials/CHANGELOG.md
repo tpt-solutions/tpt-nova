@@ -6,6 +6,8 @@ All notable changes to this crate are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
 ### Changed
 - `wgpu` uses `default-features = false` with the `vulkan`, `dx12`, `metal`, and `webgpu` backends. The GLES backend is not enabled.
 - Renamed the package from `nova-neural-materials` to `tpt-nova-neural-materials` (workspace-wide `tpt-nova-` crate prefix).

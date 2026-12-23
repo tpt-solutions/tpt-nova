@@ -6,6 +6,8 @@ All notable changes to this crate are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
 ### Changed
 - Renamed the package from `nova-overlay` to `tpt-nova-overlay` (workspace-wide `tpt-nova-` crate prefix).
 

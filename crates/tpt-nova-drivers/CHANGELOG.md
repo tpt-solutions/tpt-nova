@@ -6,6 +6,8 @@ All notable changes to this crate are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
 ### Changed
 - The `wasm-sandbox` dependencies (`tpt-wasm`, `tpt-wasm-runtime`, `tpt-wasm-types`, `tpt-wasm-format`) are published 0.1.0 crates, not git dependencies.
 

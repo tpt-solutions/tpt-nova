@@ -6,6 +6,8 @@ All notable changes to this crate are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
 ### Changed
 - Renamed the package from `nova-anim` to `tpt-nova-anim` (workspace-wide `tpt-nova-` crate prefix).
 
