@@ -23,10 +23,11 @@ log = "0.4"
 # Optional so a `prism-backend` build has no wgpu in its dependency tree.
 wgpu = { version = "30", optional = true }
 
-# tpt-prism backend: the cube renderer on tpt-prism. Path dependencies assume the
-# tpt-prism repository is checked out next to this one (../tpt-prism).
-tpt-prism = { path = "../../../tpt-prism/crates/tpt-prism", optional = true }
-tpt-prism-gpu = { path = "../../../tpt-prism/crates/tpt-prism-gpu", optional = true }
+# tpt-prism backend: the cube renderer on tpt-prism. Git dependencies resolve on any
+# machine (CI included); a path dependency would need a sibling checkout and breaks
+# `cargo metadata` wherever that checkout is missing.
+tpt-prism = { git = "https://github.com/tpt-solutions/tpt-prism", optional = true }
+tpt-prism-gpu = { git = "https://github.com/tpt-solutions/tpt-prism", optional = true }
 
 [features]
 default = ["wgpu-backend"]

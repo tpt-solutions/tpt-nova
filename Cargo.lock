@@ -3337,6 +3337,7 @@ version = "0.1.0"
 [[package]]
 name = "tpt-prism"
 version = "0.1.0"
+source = "git+https://github.com/tpt-solutions/tpt-prism#443260064aadc9c0e65def6e6e22692fc6aa02e9"
 dependencies = [
  "tpt-prism-command",
  "tpt-prism-contracts",
@@ -3348,6 +3349,7 @@ dependencies = [
 [[package]]
 name = "tpt-prism-command"
 version = "0.1.0"
+source = "git+https://github.com/tpt-solutions/tpt-prism#443260064aadc9c0e65def6e6e22692fc6aa02e9"
 dependencies = [
  "tpt-prism-contracts",
  "tpt-prism-image",
@@ -3357,10 +3359,12 @@ dependencies = [
 [[package]]
 name = "tpt-prism-contracts"
 version = "0.1.0"
+source = "git+https://github.com/tpt-solutions/tpt-prism#443260064aadc9c0e65def6e6e22692fc6aa02e9"
 
 [[package]]
 name = "tpt-prism-gpu"
 version = "0.1.0"
+source = "git+https://github.com/tpt-solutions/tpt-prism#443260064aadc9c0e65def6e6e22692fc6aa02e9"
 dependencies = [
  "ash",
  "objc2",
@@ -3378,6 +3382,7 @@ dependencies = [
 [[package]]
 name = "tpt-prism-image"
 version = "0.1.0"
+source = "git+https://github.com/tpt-solutions/tpt-prism#443260064aadc9c0e65def6e6e22692fc6aa02e9"
 dependencies = [
  "tpt-prism-contracts",
 ]
@@ -3385,6 +3390,7 @@ dependencies = [
 [[package]]
 name = "tpt-prism-pipeline"
 version = "0.1.0"
+source = "git+https://github.com/tpt-solutions/tpt-prism#443260064aadc9c0e65def6e6e22692fc6aa02e9"
 dependencies = [
  "tpt-prism-contracts",
  "tpt-prism-image",
@@ -3393,6 +3399,7 @@ dependencies = [
 [[package]]
 name = "tpt-prism-surface"
 version = "0.1.0"
+source = "git+https://github.com/tpt-solutions/tpt-prism#443260064aadc9c0e65def6e6e22692fc6aa02e9"
 dependencies = [
  "raw-window-handle",
  "tpt-prism-command",
