@@ -59,6 +59,19 @@ jobs:
       - name: Test
         run: cargo test --workspace
 
+      # Audio smoke test. Runs the tone example on the runner's default output device.
+      # With no device (or no PipeWire on Linux) the engine stays silent and the example
+      # exits 0, so this step checks that output opens and shuts down cleanly. It does not
+      # check that sound is heard.
+      - name: Audio smoke test (tone example)
+        run: cargo run -p tpt-nova-audio --example tone
+
+      # OpenRouter https:// requests are sent through the system curl (see
+      # tpt-nova-agent-api/src/http.rs). This checks that curl is on every runner.
+      - name: curl present for HTTPS transport
+        shell: bash
+        run: curl --version | head -1
+
   features:
     name: optional feature builds
     runs-on: ubuntu-latest

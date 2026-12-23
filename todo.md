@@ -624,16 +624,21 @@ decision or blocker that stops them.
       `codespan-reporting` (in-house, `crates/vendor/`), `spirv` (generated from the Khronos grammar
       by `tools/gen_spirv.py`), `reqwest` (in-house HTTP client), `cpal` (output now through
       `tpt-av-audio-io`). Product trade-off: wgpu GLES dropped.
-- [ ] **Linux audio backend.** `tpt-av-audio-io` reaches PipeWire by shelling out to `pw-cat`.
-      Choose between keeping that and writing a native PipeWire or ALSA backend.
-- [ ] **Audible check.** The `tone` example runs on Windows. Nobody has listened to it yet, and
-      macOS (CoreAudio) is untested.
+- [x] **Linux audio backend.** Decided 2026-12-24: keep the `pw-cat` path that `tpt-av-audio-io`
+      provides. A native PipeWire backend is the tpt-audio project's own roadmap item, so it does not
+      belong in this repo. Linux output is checked in CI by the tone-example smoke test.
+- [x] **Audio smoke test in CI.** `ci.yml` runs `cargo run -p tpt-nova-audio --example tone` on
+      Ubuntu, Windows and macOS. It checks that output opens and shuts down cleanly. The runners may
+      have no sound device, in which case the engine stays silent and the step still passes. It does
+      not check that sound is heard.
+- [ ] **Human listening check.** Nobody has heard the tone on any machine yet. Run it on a real
+      Windows machine, then on macOS and Linux.
 
 ### Decisions needed
-- [ ] **OpenRouter TLS (`https://`) relies on the system `curl` program.** Per the policy (no
-      Apache-only crates), the HTTP client is in-house. Writing TLS in-house would be unsafe, so
-      `https://` is sent by `curl`. Confirm that this is acceptable, or tell us to restrict hosted
-      providers to a local proxy.
+- [x] **OpenRouter TLS (`https://`) uses the system `curl` program.** Decided 2026-12-24: accept it.
+      No TLS crate is in the tree, and writing TLS in-house would be unsafe. CI checks that `curl`
+      is on all three runners (`ci.yml`, "curl present for HTTPS transport"). To reverse this,
+      restrict hosted providers to a local proxy.
 
 ### Publishing blockers
 - [x] Resolve the git dependency `tpt-prism` (optional, `tpt-nova-render`) for crates.io. `tpt-prism`
