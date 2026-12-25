@@ -8,6 +8,7 @@ description = "TPT Nova runtime application shell (tpt-window + wgpu + ECS)"
 readme = "README.md"
 keywords = ["tpt-window", "wgpu", "game-engine", "editor", "ecs"]
 categories = ["game-engines", "graphics"]
+publish = false
 
 [[bin]]
 name = "tpt-nova-app"

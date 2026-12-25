@@ -8,6 +8,7 @@ description = "Example hot-reloadable gameplay module: a player-controlled 2D en
 readme = "README.md"
 keywords = ["gameplay", "hot-reload", "example", "cdylib", "game"]
 categories = ["game-engines"]
+publish = false
 
 # Built as a cdylib for the engine to hot-load at runtime, and as an rlib so the
 # gameplay logic can be unit-tested directly in-process.

@@ -16,7 +16,7 @@ Run every dry run before the real publish.
 |------|-------|
 | Publish candidates | 25 (`tpt-nova-xtask` is `publish = false`; `templates/*` and `crates/vendor/*` are `publish = false`) |
 | Crates published so far | 23 of 25 (21 on 2026-12-24, `tpt-nova-audio` and `tpt-nova-scene-graph` on 2026-12-25) |
-| Held back (decision needed) | `tpt-nova-app` and `tpt-nova-gameplay-example` (recommended: `publish = false` for both; see the commit message) |
+| Not published by decision | `tpt-nova-app` and `tpt-nova-gameplay-example`: `publish = false` (decided 2026-12-25) |
 | Blocked | none. `tpt-nova-audio` was unblocked when `tpt-av-audio-io` and `tpt-av-audio-utils` 0.1.0 went live on crates.io. |
 | Release commit | not chosen. The 21 publishes used the uncommitted working tree (`--allow-dirty`). Commit the release changes, then tag. |
 
@@ -44,18 +44,18 @@ and the version shows in the index.
 | 2 | `tpt-nova-render` | ecs, ui, neural-materials | 2026-12-24 | [x] |
 | 2 | `tpt-nova-ingest` | ecs, anim | 2026-12-24 | [x] |
 | 2 | `tpt-nova-editor` | ecs, physics, ui | 2026-12-24 | [x] |
-| 2 | `tpt-nova-gameplay-example` | ecs, input, physics, scripting | — | [ ] held (decision) |
+| 2 | `tpt-nova-gameplay-example` | ecs, input, physics, scripting | — | n/a: `publish = false` |
 | 3 | `tpt-nova-scene` | ecs, anim, ingest, physics | 2026-12-24 | [x] |
 | 3 | `tpt-nova-scene-graph` | ecs, anim, render | 2026-12-25 | [x] |
 | 3 | `tpt-nova-splat` | ecs, ingest, overlay, telemetry | 2026-12-24 | [x] |
 | 3 | `tpt-nova-videocap` | ecs, ingest | 2026-12-24 | [x] |
 | 4 | `tpt-nova-agent-api` | ecs, overlay, rag, splat, telemetry | 2026-12-24 | [x] |
 | 5 | `tpt-nova-sample-game` | ecs, agent-api, export, ingest, scene, splat | 2026-12-24 | [x] |
-| 5 | `tpt-nova-app` | agent-api, ecs, editor, input, neural-materials, overlay, render, scene, splat, telemetry, ui | — | [ ] held (decision) |
+| 5 | `tpt-nova-app` | agent-api, ecs, editor, input, neural-materials, overlay, render, scene, splat, telemetry, ui | — | n/a: `publish = false` |
 | — | `tpt-nova-audio` | none internal; depends on tpt-av-audio-io, tpt-av-audio-utils, tpt-av-cadence-core, tpt-av-cadence-flac (all on crates.io) | 2026-12-25 | [x] |
 
 Tier 0 has 5 crates, tier 1 has 8, tier 2 has 4, tier 3 has 4, tier 4 has 1, tier 5 has 2, and
-`tpt-nova-audio` is a standalone row. That makes 25. Published: 23. Held: 2 (gameplay-example, app).
+`tpt-nova-audio` is a standalone row. That makes 25. Published: 23. Not published by decision: 2 (gameplay-example, app).
 
 Note: `tpt-nova-scene` sits in tier 3 because it depends on `ingest` (tier 2). `tpt-nova-app`
 sits in tier 5 because it depends on `agent-api` (tier 4). `tpt-nova-rag` has no internal
@@ -74,13 +74,12 @@ Do these once, before tier 0.
       `tests::channel_rejects_too_many_commands` in `tpt-nova-agent-api`; five reruns passed.
       The test should get a unique temp path per run.
 - [ ] Per-crate `CHANGELOG.md` has a `0.1.0` entry, and the root `CHANGELOG.md` matches.
-      Done for the 21 published crates and the root. Not done for `gameplay-example`
-      and `app`, which stay `[Unreleased]`.
+      Done for the 23 published crates and the root. `gameplay-example` and `app` are
+      unpublished and stay `[Unreleased]`.
 - [ ] `cargo package -p <crate> --list` shows no stray files (`target/`, local assets) for each crate.
       Checked for the five tier-0 crates only.
 - [x] Each of the 25 crate names is free on crates.io, or already owned by us (all 404 before the first publish).
-- [ ] Decide `tpt-nova-app` and `tpt-nova-gameplay-example`: publish, or set `publish = false`
-      and remove them from the table.
+- [x] Decide `tpt-nova-app` and `tpt-nova-gameplay-example`: both set to `publish = false` (2026-12-25).
 - [x] `cargo login` run by the maintainer in a local terminal. Publishing used the stored token in the
       local credentials file. The token is not in the repo.
 
