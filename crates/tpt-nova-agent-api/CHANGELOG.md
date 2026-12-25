@@ -6,6 +6,8 @@ All notable changes to this crate are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
 ### Changed
 - Renamed the package from `nova-agent-api` to `tpt-nova-agent-api` (workspace-wide `tpt-nova-` crate prefix).
 - The `llm` feature is removed. The HTTP LLM clients are always compiled, and `reqwest` is replaced by the in-house `http` module.

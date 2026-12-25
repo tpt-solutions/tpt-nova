@@ -6,6 +6,8 @@ All notable changes to this crate are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
 ### Changed
 - `CURRENT_SCENE_VERSION` is `3`. Scene files also carry 3D collider, rigid-body, and skeleton records, so the crate now depends on `tpt-nova-anim` and `tpt-nova-ingest`, plus `glam` and `sha2`.
 - Renamed the package from `nova-scene` to `tpt-nova-scene` (workspace-wide `tpt-nova-` crate prefix).

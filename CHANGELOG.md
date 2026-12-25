@@ -8,6 +8,8 @@ semantic versioning once it leaves Alpha.
 
 ## [0.1.0] - 2026-12-24
 
+First crates.io release: 21 crates published at 0.1.0 on 2026-12-24. Release status and the held-back crates are in [PUBLISH.md](PUBLISH.md).
+
 ### Fixed
 - **Multiple cubes in one pass:** the live renderer wrote every cube's transform into one
   shared uniform buffer inside the draw loop. All queued writes take effect at submit, so

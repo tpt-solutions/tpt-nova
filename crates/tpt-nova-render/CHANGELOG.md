@@ -6,6 +6,8 @@ All notable changes to this crate are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
 ### Changed
 - wgpu moves behind a `wgpu-backend` feature, on by default. The GLES backend is dropped to stay within the licence policy.
 - The shared cube geometry and sprite batching move to `geometry.rs` and `sprite_data.rs`, so the wgpu and prism backends use the same data. The wgpu code is in `wgpu_backend.rs`.

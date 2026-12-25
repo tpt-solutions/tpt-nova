@@ -6,6 +6,8 @@ All notable changes to this crate are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-25
+
 ### Changed
 - Playback no longer uses rodio's device sink or `SpatialPlayer`. Voices are mixed in `output.rs` and sent to the OS through `tpt-av-audio-io` (MIT OR Apache-2.0). `cpal` is no longer in the dependency tree, so the Apache-2.0-only exception is removed. Positional voices use linear pan from `Mixer::spatial_gain` in place of rodio's binaural panning. Music is decoded fully into memory.
 - Linux output goes through PipeWire's `pw-cat` tool (`tpt-av-audio-io`). A native PipeWire or ALSA backend is still to do.

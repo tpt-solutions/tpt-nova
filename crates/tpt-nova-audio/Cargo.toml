@@ -13,8 +13,8 @@ categories = ["multimedia::audio", "game-engines"]
 # Decoders only (Ogg Vorbis, MP3). No `playback` feature, so rodio does not pull cpal.
 rodio = { version = "0.22", default-features = false, features = ["lewton", "minimp3"] }
 # OS audio output (WASAPI / CoreAudio / PipeWire), from the TPT audio suite (MIT OR Apache-2.0).
-tpt-av-audio-io = { git = "https://github.com/tpt-solutions/tpt-audio", rev = "d0b34fa8106c3616e06d4b1b8d6006c9cebcd6e9" }
-tpt-av-audio-utils = { git = "https://github.com/tpt-solutions/tpt-audio", rev = "d0b34fa8106c3616e06d4b1b8d6006c9cebcd6e9" }
+tpt-av-audio-io = "0.1.0"
+tpt-av-audio-utils = "0.1.0"
 log = "0.4"
 # FLAC decoding, from the tpt-cadence codec suite (MIT OR Apache-2.0), from crates.io.
 tpt-av-cadence-core = "0.1.0"

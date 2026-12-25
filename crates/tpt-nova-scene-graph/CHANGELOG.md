@@ -6,6 +6,8 @@ All notable changes to this crate are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-25
+
 ### Changed
 - `tpt-window` (0.1.0) and `tpt-appfront-canvas-3d` (0.2.0) resolve from crates.io, not git.
 
